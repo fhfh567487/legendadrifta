@@ -43,6 +43,7 @@ var menu_root
 var menu_content
 var hud_root
 var route_label
+var nitro_label
 var wheel_rays = []
 var car_visual
 var drift_paid = 0.0
@@ -258,8 +259,10 @@ func _build_tokyo_district():
 
 func _add_sign(parent: Node3D, text_value: String, local_pos: Vector3, glow: Color):
     var board = _box(parent,"NeonSignBoard",Vector3(13.0,3.3,0.3),local_pos,"#101a2b",0.4)
-    board.material_override.emission_enabled = true
-    board.material_override.emission = glow*0.12
+    var board_material = _material("#101a2b",0.4,0.28)
+    board_material.emission_enabled = true
+    board_material.emission = glow*0.12
+    board.material_override = board_material
     var sign = Label3D.new()
     sign.text = text_value
     sign.font_size = 46
@@ -491,12 +494,13 @@ func _physics_process(delta):
 
     # Downforce and speed-sensitive yaw/roll damping keep the chassis planted without removing drift.
     car_root.apply_central_force(-Vector3.UP*current_speed*current_speed*15.0)
-    car_root.apply_torque(-car_root.angular_velocity*Vector3(950.0,80.0,1250.0))
+    car_root.apply_torque(Vector3(-car_root.angular_velocity.x*950.0,-car_root.angular_velocity.y*80.0,-car_root.angular_velocity.z*1250.0))
     speed = current_speed*3.6
 
     var rear_slip = average_rear_slip/max(rear_count,1)
     var drifting = current_speed>7.5 and rear_slip>0.16 and (handbrake or abs(steer_input)>0.25)
     if drifting:
+        _emit_smoke(delta)
         var points = (current_speed*0.55+rear_slip*18.0)*delta
         drift_paid += points
         lifetime_score += int(points*2.0)
@@ -569,7 +573,7 @@ func _update_camera(delta):
         camera.look_at(car_root.global_position+Vector3(0,0.85,0),Vector3.UP)
     else:
         var forward = car_root.global_transform.basis.z.normalized()
-        var target = car_root.global_position-forward*9.5+Vector3.UP*4.3
+        var target = car_root.global_position-forward*(12.0 if camera_far else 7.0)+Vector3.UP*(5.2 if camera_far else 3.0)
         camera.global_position = camera.global_position.lerp(target,clamp(delta*4.5,0.0,1.0))
         camera.look_at(car_root.global_position+forward*2.3+Vector3.UP*1.0,Vector3.UP)
 
@@ -885,16 +889,16 @@ func _open_case():
 func _toggle_garage():
     if not is_instance_valid(menu_root):
         return
-    menu_root.visible = not menu_root.visible
-    menu_active = menu_root.visible
-    if is_instance_valid(car_root):
-        car_root.freeze = menu_active
-        car_root.sleeping = false
-    hud_root.visible = not menu_active
     if menu_active:
-        _show_cars()
-    else:
-        _toast("BACK TO THE STREETS")
+        _start_game()
+        return
+    menu_root.visible = true
+    menu_active = true
+    if is_instance_valid(car_root):
+        car_root.freeze = true
+        car_root.sleeping = false
+    hud_root.visible = false
+    _show_cars()
 
 func _start_game():
     menu_active = false
