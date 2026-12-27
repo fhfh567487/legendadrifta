@@ -20,13 +20,13 @@ jobs:
       - name: Checkout project
         uses: actions/checkout@v4
 
-      - name: Download Blender 4.5.16 LTS
+      - name: Download Blender 4.5.17 LTS
         shell: bash
         run: |
           set -euo pipefail
           curl --fail --location --retry 3 \
             --output "$RUNNER_TEMP/blender.tar.xz" \
-            "https://download.blender.org/release/Blender4.5/blender-4.5.16-linux-x64.tar.xz"
+            "https://download.blender.org/release/Blender4.5/blender-4.5.17-linux-x64.tar.xz"
           mkdir -p "$RUNNER_TEMP/blender"
           tar -xf "$RUNNER_TEMP/blender.tar.xz" -C "$RUNNER_TEMP/blender" --strip-components=1
           chmod +x "$RUNNER_TEMP/blender/blender"
