@@ -358,110 +358,221 @@ func _car_data(car_name):
 func _spawn_car():
     if is_instance_valid(car_root):
         car_root.queue_free()
-    car_root = Node3D.new()
-    car_root.name = "PlayerCar"
-    car_root.position = Vector3(0,-0.11,35)
+    wheel_rays.clear()
+    car_root = RigidBody3D.new()
+    car_root.name = "PlayerDriftCar"
+    car_root.mass = 1250.0
+    car_root.linear_damp = 0.08
+    car_root.angular_damp = 1.65
+    car_root.continuous_cd = true
+    car_root.can_sleep = false
+    car_root.position = Vector3(0,0.06,0)
+    car_root.rotation.y = PI
+    car_root.freeze = true
     add_child(car_root)
+
+    var chassis_collision = CollisionShape3D.new()
+    chassis_collision.name = "ChassisCollision"
+    var chassis_shape = BoxShape3D.new()
+    chassis_shape.size = Vector3(1.92,0.58,3.75)
+    chassis_collision.shape = chassis_shape
+    chassis_collision.position = Vector3(0,0.55,0)
+    car_root.add_child(chassis_collision)
 
     var data = _car_data(selected_car)
     var visual_resource = load("res://Assets/Cars/HachiRoku.glb") as PackedScene
     if visual_resource != null:
-        var visual = visual_resource.instantiate()
-        visual.name = "DetailedHachiRoku"
-        car_root.add_child(visual)
-        var paint_mesh = visual.find_child("Paint", true, false)
+        car_visual = visual_resource.instantiate()
+        car_visual.name = "DetailedJDMBody"
+        car_root.add_child(car_visual)
+        var paint_mesh = car_visual.find_child("Paint",true,false)
         if paint_mesh is MeshInstance3D:
-            paint_mesh.material_override = _material(data.color, 0.72, 0.24)
-        else:
-            push_warning("Paint mesh was not found in HachiRoku.glb; using imported default paint.")
+            paint_mesh.material_override = _material(data.color,0.76,0.22)
     else:
-        push_error("Could not load Assets/Cars/HachiRoku.glb. Check the car model generator.")
+        push_error("HachiRoku.glb is missing. Build the project with the model generation workflow.")
         _box(car_root,"EmergencyBody",Vector3(2.15,0.72,4.3),Vector3(0,0.55,0),data.color,0.72)
 
-    yaw = PI
-    car_root.rotation.y = yaw
+    # Four suspension raycasts: front axle is on local +Z before the model's 180-degree heading.
+    for x in [-0.91,0.91]:
+        for z in [1.34,-1.34]:
+            var ray = RayCast3D.new()
+            ray.name = "FrontSuspension" if z>0 else "RearSuspension"
+            ray.position = Vector3(x,0.55,z)
+            ray.target_position = Vector3(0,-1.05,0)
+            ray.enabled = true
+            ray.collide_with_bodies = true
+            ray.collide_with_areas = false
+            car_root.add_child(ray)
+            wheel_rays.append({"ray":ray,"front":z>0,"side":x})
+
+    car_root.freeze = menu_active
+    car_root.sleeping = false
     velocity = Vector3.ZERO
+    yaw = PI
 
 func _physics_process(delta):
-    if not is_instance_valid(car_root) or garage.visible:
-        velocity = velocity.lerp(Vector3.ZERO,delta*2.0)
+    if not is_instance_valid(car_root) or menu_active or car_root.freeze:
         return
 
     var throttle = float(Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP)) - float(Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN))
-    var steer = float(Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)) - float(Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT))
+    var steer_input = float(Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)) - float(Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT))
     handbrake = Input.is_key_pressed(KEY_SPACE)
-
+    var nitro_active = Input.is_key_pressed(KEY_SHIFT) and nitro > 0.5 and throttle > 0.0
+    var forward = car_root.global_transform.basis.z.normalized()
+    var car_right = forward.cross(Vector3.UP).normalized()
+    var forward_speed = car_root.linear_velocity.dot(forward)
+    var side_speed_body = car_root.linear_velocity.dot(car_right)
+    var current_speed = car_root.linear_velocity.length()
+    var speed_factor = clamp(current_speed/13.0,0.18,1.0)
+    var steering_angle = steer_input*0.55*lerp(0.75,1.0,speed_factor)
     var data = _car_data(selected_car)
-    var engine_bonus = int(upgrades.ENGINE)*0.12 + int(upgrades.TURBO)*0.16
-    var max_speed = 47.0 * float(data.power) * (1.0 + engine_bonus*0.35)
-    var forward = Vector3(sin(yaw),0,cos(yaw))
-    var right = Vector3(forward.z,0,-forward.x)
-    var forward_speed = velocity.dot(forward)
-    var side_speed = velocity.dot(right)
+    var engine_force = 4300.0*(1.0+int(upgrades.ENGINE)*0.12+int(upgrades.TURBO)*0.16)*float(data.power)
+    if nitro_active:
+        engine_force *= 1.8
+        nitro = max(0.0,nitro-24.0*delta)
+    else:
+        nitro = min(100.0,nitro+5.0*delta)
 
-    forward_speed += throttle*(24.0+float(data.power)*5.0+int(upgrades.ENGINE)*2.2)*delta
-    forward_speed = clamp(forward_speed,-max_speed*0.35,max_speed+int(upgrades.TURBO)*3.0)
-    var grip = float(data.grip)+int(upgrades.SUSPENSION)*0.035
-    var slide = 0.22 if handbrake else 1.0
-    side_speed = lerp(side_speed,0.0,clamp(grip*slide*delta*3.2,0.0,1.0))
-    if handbrake and abs(forward_speed)>5.0:
-        side_speed += steer*abs(forward_speed)*0.42*delta*8.0
-    velocity = (forward*forward_speed + right*side_speed) * (1.0-min(delta*(0.55 if throttle != 0 else 1.6),0.08))
-    var turn_strength = clamp(abs(forward_speed)/18.0,0.0,1.0)
-    yaw -= steer*turn_strength*(1.25 if handbrake else 0.82)*delta*sign(forward_speed if abs(forward_speed)>0.1 else 1.0)
-    car_root.rotation.y = yaw
-    car_root.position += velocity*delta
-    car_root.position.y = -0.11 + sin(Time.get_ticks_msec()*0.008)*0.025*min(abs(forward_speed)/20.0,1.0)
-    speed = abs(forward_speed)*3.6
+    var average_rear_slip = 0.0
+    var rear_count = 0
+    for wheel_data in wheel_rays:
+        var ray: RayCast3D = wheel_data.ray
+        ray.force_raycast_update()
+        if not ray.is_colliding():
+            continue
 
-    var drifting = abs(side_speed)>3.0 and abs(forward_speed)>8.0 and (handbrake or abs(steer)>0.35)
+        var contact = ray.get_collision_point()
+        var normal = ray.get_collision_normal().normalized()
+        var ray_distance = ray.global_position.distance_to(contact)
+        var rest_distance = WHEEL_RADIUS+SUSPENSION_REST
+        var compression = clamp(rest_distance-ray_distance,0.0,SUSPENSION_TRAVEL)
+        var offset = contact-car_root.global_position
+        var point_velocity = car_root.linear_velocity+car_root.angular_velocity.cross(offset)
+        var normal_velocity = point_velocity.dot(normal)
+        var spring_force = max(0.0,compression*SUSPENSION_SPRING-normal_velocity*SUSPENSION_DAMPING)
+        if spring_force <= 0.0:
+            continue
+
+        var wheel_forward = forward
+        if wheel_data.front:
+            wheel_forward = forward.rotated(normal,-steering_angle)
+        wheel_forward = wheel_forward.slide(normal).normalized()
+        var wheel_right = wheel_forward.cross(normal).normalized()
+        var longitudinal_speed = point_velocity.dot(wheel_forward)
+        var lateral_speed = point_velocity.dot(wheel_right)
+
+        var mu = TIRE_GRIP*(1.10+int(upgrades.SUSPENSION)*0.035)
+        if handbrake and not wheel_data.front:
+            mu *= 0.38
+        var max_tire_force = spring_force*mu
+        var lateral_force = clamp(-lateral_speed*2600.0,-max_tire_force,max_tire_force)
+
+        var longitudinal_force = 0.0
+        if wheel_data.front:
+            if throttle < 0.0 and abs(longitudinal_speed)>1.2:
+                longitudinal_force = -sign(longitudinal_speed)*2600.0*abs(throttle)
+        else:
+            if throttle >= 0.0:
+                longitudinal_force = throttle*engine_force
+            elif abs(longitudinal_speed)>1.2:
+                longitudinal_force = -sign(longitudinal_speed)*(3400.0+int(upgrades.BRAKES)*600.0)*abs(throttle)
+            else:
+                longitudinal_force = throttle*engine_force*0.48
+            if handbrake:
+                longitudinal_force -= sign(longitudinal_speed)*(7200.0+int(upgrades.BRAKES)*350.0)
+
+        longitudinal_force = clamp(longitudinal_force,-max_tire_force,max_tire_force)
+        var total_force = normal*spring_force + wheel_right*lateral_force + wheel_forward*longitudinal_force
+        car_root.apply_force(total_force,offset)
+
+        if not wheel_data.front:
+            average_rear_slip += abs(lateral_speed)/max(abs(longitudinal_speed),1.0)
+            rear_count += 1
+
+    # Downforce and speed-sensitive yaw/roll damping keep the chassis planted without removing drift.
+    car_root.apply_central_force(-Vector3.UP*current_speed*current_speed*15.0)
+    car_root.apply_torque(-car_root.angular_velocity*Vector3(950.0,80.0,1250.0))
+    speed = current_speed*3.6
+
+    var rear_slip = average_rear_slip/max(rear_count,1)
+    var drifting = current_speed>7.5 and rear_slip>0.16 and (handbrake or abs(steer_input)>0.25)
     if drifting:
-        var points = (abs(side_speed)*2.1+abs(forward_speed)*0.35)*delta
-        score += points
-        lifetime_score += int(points)
-        if int(score)>=100:
-            var payout = int(score/100.0)*18
+        var points = (current_speed*0.55+rear_slip*18.0)*delta
+        drift_paid += points
+        lifetime_score += int(points*2.0)
+        if drift_paid >= 120.0:
+            var payout = int(drift_paid/120.0)*35
             cash += payout
-            score = fmod(score,100.0)
-            _toast("DRIFT BONUS  +$%d" % payout)
+            drift_paid = fmod(drift_paid,120.0)
+            _toast("TOKYO DRIFT  +$%d" % payout)
+            _save_game()
             _refresh_hud()
-        _emit_smoke(delta)
 
-    if abs(car_root.position.x)>330 or abs(car_root.position.z)>330:
-        car_root.position = Vector3(0,0.5,35)
-        velocity = Vector3.ZERO
-        _toast("Back to the drift arena")
+    if car_root.global_position.y < -15.0 or abs(car_root.global_position.x)>1100.0 or abs(car_root.global_position.z)>1100.0:
+        _respawn_car()
     _update_camera(delta)
     _refresh_hud()
 
+func _respawn_car():
+    var start = _track_start()
+    car_root.freeze = true
+    car_root.global_position = start+Vector3.UP*0.85
+    car_root.rotation = Vector3(0,_track_heading(),0)
+    car_root.linear_velocity = Vector3.ZERO
+    car_root.angular_velocity = Vector3.ZERO
+    car_root.freeze = false
+    _toast("CAR RESET")
+
 func _emit_smoke(delta):
+    if not is_instance_valid(car_root):
+        return
     smoke_clock += delta
-    if smoke_clock < 0.09:
+    if smoke_clock < 0.075:
         return
     smoke_clock = 0.0
-    var puff = MeshInstance3D.new()
-    var mesh = SphereMesh.new()
-    mesh.radius = 0.2
-    mesh.height = 0.4
-    puff.mesh = mesh
-    var mat = StandardMaterial3D.new()
-    mat.albedo_color = Color(0.68,0.72,0.78,0.36)
-    mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-    puff.material_override = mat
-    puff.position = car_root.position + Vector3(rng.randf_range(-1.3,1.3),0.35,rng.randf_range(-1.5,1.5))
-    add_child(puff)
-    var tween = create_tween()
-    tween.tween_property(puff,"scale",Vector3(3,3,3),0.7)
-    tween.parallel().tween_property(puff,"transparency",1.0,0.7)
-    tween.tween_callback(puff.queue_free)
+    for side in [-1.0,1.0]:
+        var puff = MeshInstance3D.new()
+        var mesh = SphereMesh.new()
+        mesh.radius = 0.20
+        mesh.height = 0.40
+        puff.mesh = mesh
+        var mat = StandardMaterial3D.new()
+        mat.albedo_color = Color(0.68,0.72,0.78,0.32)
+        mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+        puff.material_override = mat
+        var local_pos = Vector3(side*0.9,0.32,-1.35)
+        puff.global_position = car_root.global_transform*local_pos
+        add_child(puff)
+        var tween = create_tween()
+        tween.tween_property(puff,"scale",Vector3(3.0,3.0,3.0),0.72)
+        tween.parallel().tween_property(puff,"transparency",1.0,0.72)
+        tween.tween_callback(puff.queue_free)
+
+func _track_start() -> Vector3:
+    if selected_track == "AKINA TOUGE":
+        return Vector3(420,0.15,300)
+    return Vector3(-150,0.15,160)
+
+func _track_heading() -> float:
+    if selected_track == "AKINA TOUGE":
+        var direction = Vector3(480-420,0,245-300).normalized()
+        return atan2(direction.x,direction.z)
+    return PI
 
 func _update_camera(delta):
-    var forward = Vector3(sin(yaw),0,cos(yaw))
-    var distance = 8.0 if camera_far else 4.5
-    var height = 4.0 if camera_far else 2.5
-    var target = car_root.position-forward*distance+Vector3.UP*height
-    camera.global_position = camera.global_position.lerp(target,clamp(delta*5.0,0.0,1.0))
-    camera.look_at(car_root.position+forward*2.0+Vector3.UP,Vector3.UP)
+    if not is_instance_valid(car_root):
+        return
+    if menu_active:
+        var orbit = Time.get_ticks_msec()*0.000035
+        var offset = Vector3(7.5*cos(orbit),3.0,-7.8+2.2*sin(orbit))
+        camera.global_position = camera.global_position.lerp(car_root.global_position+offset,clamp(delta*3.5,0.0,1.0))
+        camera.look_at(car_root.global_position+Vector3(0,0.85,0),Vector3.UP)
+    else:
+        var forward = car_root.global_transform.basis.z.normalized()
+        var target = car_root.global_position-forward*9.5+Vector3.UP*4.3
+        camera.global_position = camera.global_position.lerp(target,clamp(delta*4.5,0.0,1.0))
+        camera.look_at(car_root.global_position+forward*2.3+Vector3.UP*1.0,Vector3.UP)
+
 
 func _style_panel(color):
     var style = StyleBoxFlat.new()
