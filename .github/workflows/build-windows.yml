@@ -59,6 +59,20 @@ jobs:
           ls -lah build/
           # Keep the complete export directory so that a sidecar .pck is never lost.
 
+      - name: Smoke test scene startup in headless Godot
+        shell: bash
+        run: |
+          set -o pipefail
+          set +e
+          timeout 40s Godot_v4.3-stable_linux.x86_64 --headless --path . --quit-after 90 2>&1 | tee "$RUNNER_TEMP/godot-startup.log"
+          godot_status=${PIPESTATUS[0]}
+          set -e
+          if grep -E "SCRIPT ERROR|Parse Error|ERROR:" "$RUNNER_TEMP/godot-startup.log"; then
+            echo "Godot logged an error while starting the game."
+            exit 1
+          fi
+          exit "$godot_status"
+
       - name: Upload Windows build
         uses: actions/upload-artifact@v4
         with:
