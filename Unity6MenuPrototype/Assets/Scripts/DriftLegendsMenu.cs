@@ -167,10 +167,11 @@ public sealed class DriftLegendsMenu : MonoBehaviour
 
     private void CreateProfile(RectTransform root)
     {
-        var panel = CreateRect(
+        var panel = CreateRightTopRect(
             "Player Profile Placeholder",
             root,
-            new Vector2(1240f, -80f),
+            325f,
+            80f,
             new Vector2(355f, 105f),
             new Color(0.22f, 0.22f, 0.25f, 0.88f));
 
@@ -238,38 +239,46 @@ public sealed class DriftLegendsMenu : MonoBehaviour
 
     private void CreateCurrency(RectTransform root)
     {
-        CreateButton(
+        CreateRightTopButton(
             root, "Money", "$ 10 000        +",
-            1625f, 75f, 245f, 50f, false,
+            50f, 75f, 245f, 50f, false,
             () => ShowSection("МАГАЗИН ДЕНЕГ",
                 "Окно магазина будет подключено на этапе 6. Стартовый баланс: $10 000."));
 
-        CreateButton(
+        CreateRightTopButton(
             root, "Stars", "★  0                 +",
-            1625f, 132f, 245f, 50f, false,
+            50f, 132f, 245f, 50f, false,
             () => ShowSection("МАГАЗИН ЗВЁЗД",
                 "Окно пополнения звёзд будет подключено на этапе 6. Стартовый баланс: 0."));
     }
 
     private void CreateDiscordAndVersion(RectTransform root)
     {
-        CreateButton(
+        CreateBottomLeftButton(
             root, "Discord", "◈   ПРИСОЕДИНИТЬСЯ К DISCORD",
-            55f, 990f, 550f, 70f, false,
+            55f, 20f, 550f, 70f, false,
             () => ShowSection("DISCORD",
                 "На следующем этапе сюда будет добавлена ссылка-приглашение сообщества."));
 
-        CreateBlock(
+        var versionRect = CreateAnchoredRect(
             "Version",
             root,
-            1815f,
-            1030f,
-            90f,
-            30f,
-            new Color(0.22f, 0.22f, 0.25f, 0.75f),
+            new Vector2(1f, 0f),
+            new Vector2(1f, 0f),
+            new Vector2(1f, 0f),
+            new Vector2(-15f, 15f),
+            new Vector2(90f, 30f),
+            new Color(0.22f, 0.22f, 0.25f, 0.75f));
+
+        CreateText(
+            "Version Label",
+            versionRect,
             "v1.0.0",
             15,
-            TextAlignmentOptions.Center);
+            Color.white,
+            TextAlignmentOptions.Center,
+            Vector2.zero,
+            new Vector2(90f, 30f));
     }
 
     private void CreateSectionOverlay(RectTransform root)
@@ -338,11 +347,83 @@ public sealed class DriftLegendsMenu : MonoBehaviour
         bool highlighted,
         Action onClick)
     {
-        var buttonRect = CreateRect(
-            objectName,
+        return CreateAnchoredButton(
             parent,
+            objectName,
+            label,
+            new Vector2(0f, 1f),
+            new Vector2(0f, 1f),
             new Vector2(x, -y),
             new Vector2(width, height),
+            highlighted,
+            onClick);
+    }
+
+    private Button CreateRightTopButton(
+        RectTransform parent,
+        string objectName,
+        string label,
+        float rightMargin,
+        float topMargin,
+        float width,
+        float height,
+        bool highlighted,
+        Action onClick)
+    {
+        return CreateAnchoredButton(
+            parent,
+            objectName,
+            label,
+            new Vector2(1f, 1f),
+            new Vector2(1f, 1f),
+            new Vector2(-rightMargin, -topMargin),
+            new Vector2(width, height),
+            highlighted,
+            onClick);
+    }
+
+    private Button CreateBottomLeftButton(
+        RectTransform parent,
+        string objectName,
+        string label,
+        float leftMargin,
+        float bottomMargin,
+        float width,
+        float height,
+        bool highlighted,
+        Action onClick)
+    {
+        return CreateAnchoredButton(
+            parent,
+            objectName,
+            label,
+            new Vector2(0f, 0f),
+            new Vector2(0f, 0f),
+            new Vector2(leftMargin, bottomMargin),
+            new Vector2(width, height),
+            highlighted,
+            onClick);
+    }
+
+    private Button CreateAnchoredButton(
+        RectTransform parent,
+        string objectName,
+        string label,
+        Vector2 anchor,
+        Vector2 pivot,
+        Vector2 position,
+        Vector2 size,
+        bool highlighted,
+        Action onClick)
+    {
+        var buttonRect = CreateAnchoredRect(
+            objectName,
+            parent,
+            anchor,
+            anchor,
+            pivot,
+            position,
+            size,
             highlighted
                 ? new Color(0.38f, 0.38f, 0.42f, 1f)
                 : new Color(0.12f, 0.12f, 0.14f, 0.90f));
@@ -407,10 +488,32 @@ public sealed class DriftLegendsMenu : MonoBehaviour
             new Vector2(width, height));
     }
 
-    private RectTransform CreateRect(
+    private RectTransform CreateRightTopRect(
         string objectName,
         RectTransform parent,
-        Vector2 topLeftPosition,
+        float rightMargin,
+        float topMargin,
+        Vector2 size,
+        Color color)
+    {
+        return CreateAnchoredRect(
+            objectName,
+            parent,
+            new Vector2(1f, 1f),
+            new Vector2(1f, 1f),
+            new Vector2(1f, 1f),
+            new Vector2(-rightMargin, -topMargin),
+            size,
+            color);
+    }
+
+    private RectTransform CreateAnchoredRect(
+        string objectName,
+        RectTransform parent,
+        Vector2 anchorMin,
+        Vector2 anchorMax,
+        Vector2 pivot,
+        Vector2 position,
         Vector2 size,
         Color color)
     {
@@ -422,10 +525,10 @@ public sealed class DriftLegendsMenu : MonoBehaviour
         rectObject.transform.SetParent(parent, false);
 
         var rect = rectObject.GetComponent<RectTransform>();
-        rect.anchorMin = new Vector2(0f, 1f);
-        rect.anchorMax = new Vector2(0f, 1f);
-        rect.pivot = new Vector2(0f, 1f);
-        rect.anchoredPosition = topLeftPosition;
+        rect.anchorMin = anchorMin;
+        rect.anchorMax = anchorMax;
+        rect.pivot = pivot;
+        rect.anchoredPosition = position;
         rect.sizeDelta = size;
 
         var image = rectObject.GetComponent<Image>();
@@ -433,6 +536,24 @@ public sealed class DriftLegendsMenu : MonoBehaviour
         image.raycastTarget = true;
 
         return rect;
+    }
+
+    private RectTransform CreateRect(
+        string objectName,
+        RectTransform parent,
+        Vector2 topLeftPosition,
+        Vector2 size,
+        Color color)
+    {
+        return CreateAnchoredRect(
+            objectName,
+            parent,
+            new Vector2(0f, 1f),
+            new Vector2(0f, 1f),
+            new Vector2(0f, 1f),
+            topLeftPosition,
+            size,
+            color);
     }
 
     private void CreateText(
