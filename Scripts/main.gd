@@ -836,107 +836,156 @@ func _build_ui():
     var layer = CanvasLayer.new()
     add_child(layer)
 
-    # In-game HUD is hidden until the player enters the track.
     hud_root = Control.new()
     hud_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     layer.add_child(hud_root)
 
     var hud_card = PanelContainer.new()
-    hud_card.position = Vector2(18,16)
-    hud_card.custom_minimum_size = Vector2(292,148)
-    hud_card.add_theme_stylebox_override("panel",_style_panel(Color(0.025,0.04,0.075,0.9)))
+    hud_card.position = Vector2(22,18)
+    hud_card.custom_minimum_size = Vector2(300,154)
+    hud_card.add_theme_stylebox_override("panel",_style_panel(Color(0.018,0.035,0.065,0.92)))
     hud_root.add_child(hud_card)
     var hud_stack = VBoxContainer.new()
     hud_card.add_child(hud_stack)
     var hud_title = Label.new()
     hud_title.text = "DRIFT  /  LEGENDS"
     hud_title.add_theme_font_size_override("font_size",20)
-    hud_title.add_theme_color_override("font_color",Color("#00dcff"))
+    hud_title.add_theme_color_override("font_color",Color("#00e5ff"))
     hud_stack.add_child(hud_title)
     cash_label = Label.new()
     cash_label.add_theme_font_size_override("font_size",18)
-    cash_label.add_theme_color_override("font_color",Color("#85ffb1"))
+    cash_label.add_theme_color_override("font_color",Color("#8dffbd"))
     hud_stack.add_child(cash_label)
     speed_label = Label.new()
-    speed_label.add_theme_font_size_override("font_size",28)
+    speed_label.add_theme_font_size_override("font_size",30)
     speed_label.add_theme_color_override("font_color",Color.WHITE)
     hud_stack.add_child(speed_label)
     score_label = Label.new()
-    score_label.add_theme_color_override("font_color",Color("#ffc76b"))
+    score_label.add_theme_color_override("font_color",Color("#ffd27a"))
     hud_stack.add_child(score_label)
     var drift_hint = Label.new()
-    drift_hint.text = "EASY DRIFT  /  SPACE + A-D"
+    drift_hint.text = "SPACE + A/D   /   EASY DRIFT"
     drift_hint.add_theme_font_size_override("font_size",11)
-    drift_hint.add_theme_color_override("font_color",Color("#93b9d1"))
+    drift_hint.add_theme_color_override("font_color",Color("#91b8d2"))
     hud_stack.add_child(drift_hint)
     nitro_label = Label.new()
-    nitro_label.text = "NITRO  100%"
-    nitro_label.add_theme_color_override("font_color",Color("#63ddff"))
+    nitro_label.add_theme_color_override("font_color",Color("#62ddff"))
     hud_stack.add_child(nitro_label)
 
     var bottom = HBoxContainer.new()
     bottom.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-    bottom.position = Vector2(18,-58)
+    bottom.position = Vector2(20,-62)
     hud_root.add_child(bottom)
-    _button(bottom,"GARAGE  [TAB]",_toggle_garage,42)
-    _button(bottom,"RESPAWN",_respawn_car,42)
-    _button(bottom,"CAMERA  [C]",func(): camera_far = not camera_far,42)
+    _button(bottom,"GARAGE  [TAB]",_toggle_garage,44)
+    _button(bottom,"RESPAWN",_respawn_car,44)
+    _button(bottom,"CAMERA  [C]",func(): camera_far = not camera_far,44)
 
     toast_label = Label.new()
     toast_label.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-    toast_label.position = Vector2(-240,-105)
-    toast_label.size = Vector2(480,48)
+    toast_label.position = Vector2(-260,-112)
+    toast_label.size = Vector2(520,48)
     toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     toast_label.add_theme_font_size_override("font_size",22)
     toast_label.add_theme_color_override("font_color",Color("#ffe28a"))
     layer.add_child(toast_label)
     hud_root.visible = false
 
-    # Main menu remains over the live 3D scene, so the selected car is always visible on the right.
+    # Main menu: cinematic Tokyo backdrop with a compact navigation rail.
     menu_root = Control.new()
     menu_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     layer.add_child(menu_root)
     garage = menu_root
 
-    var cinematic_tint = ColorRect.new()
-    cinematic_tint.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-    cinematic_tint.color = Color(0.008,0.016,0.035,0.16)
-    cinematic_tint.mouse_filter = Control.MOUSE_FILTER_IGNORE
-    menu_root.add_child(cinematic_tint)
+    var shade = ColorRect.new()
+    shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    shade.color = Color(0.004,0.012,0.028,0.23)
+    shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    menu_root.add_child(shade)
+
+    var top_line = ColorRect.new()
+    top_line.position = Vector2(0,0)
+    top_line.size = Vector2(1600,4)
+    top_line.color = Color("#00dfff")
+    menu_root.add_child(top_line)
+
+    var brand = Label.new()
+    brand.text = "DRIFT  /  LEGENDS"
+    brand.position = Vector2(48,28)
+    brand.size = Vector2(420,52)
+    brand.add_theme_font_size_override("font_size",34)
+    brand.add_theme_color_override("font_color",Color("#f4f8ff"))
+    menu_root.add_child(brand)
+
+    var edition = Label.new()
+    edition.text = "JAPANESE STREET CULTURE  •  NIGHT RUN EDITION"
+    edition.position = Vector2(50,78)
+    edition.size = Vector2(470,24)
+    edition.add_theme_font_size_override("font_size",11)
+    edition.add_theme_color_override("font_color",Color("#00dfff"))
+    menu_root.add_child(edition)
+
+    var status = Label.new()
+    status.text = "●  ONLINE   /   FREE DRIVE"
+    status.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+    status.position = Vector2(-330,38)
+    status.size = Vector2(285,26)
+    status.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+    status.add_theme_font_size_override("font_size",12)
+    status.add_theme_color_override("font_color",Color("#8dffbd"))
+    menu_root.add_child(status)
 
     var left_panel = PanelContainer.new()
-    left_panel.position = Vector2(24,22)
-    left_panel.size = Vector2(370,676)
-    left_panel.add_theme_stylebox_override("panel",_style_panel(Color(0.018,0.03,0.055,0.96)))
+    left_panel.position = Vector2(42,142)
+    left_panel.size = Vector2(420,690)
+    left_panel.add_theme_stylebox_override("panel",_style_panel(Color(0.012,0.025,0.047,0.94)))
     menu_root.add_child(left_panel)
 
     var outer = VBoxContainer.new()
-    outer.add_theme_constant_override("separation",10)
+    outer.add_theme_constant_override("separation",11)
     left_panel.add_child(outer)
 
-    var brand = Label.new()
-    brand.text = "DRIFT  LEGENDS"
-    brand.add_theme_font_size_override("font_size",31)
-    brand.add_theme_color_override("font_color",Color("#f5f8ff"))
-    outer.add_child(brand)
-    var subtitle = Label.new()
-    subtitle.text = "LEGENDS  /  TOKYO NIGHT RUN"
-    subtitle.add_theme_font_size_override("font_size",12)
-    subtitle.add_theme_color_override("font_color",Color("#00dcff"))
-    outer.add_child(subtitle)
+    var eyebrow = Label.new()
+    eyebrow.text = "WELCOME BACK, DRIVER"
+    eyebrow.add_theme_font_size_override("font_size",11)
+    eyebrow.add_theme_color_override("font_color",Color("#8aa7c0"))
+    outer.add_child(eyebrow)
+
+    var headline = Label.new()
+    headline.text = "OWN THE NIGHT."
+    headline.add_theme_font_size_override("font_size",29)
+    headline.add_theme_color_override("font_color",Color("#ffffff"))
+    outer.add_child(headline)
+
+    var tagline = Label.new()
+    tagline.text = "Build your legend one corner at a time."
+    tagline.add_theme_font_size_override("font_size",13)
+    tagline.add_theme_color_override("font_color",Color("#9eb6cc"))
+    outer.add_child(tagline)
 
     var divider = ColorRect.new()
     divider.custom_minimum_size = Vector2(0,2)
-    divider.color = Color("#00cbe9")
+    divider.color = Color("#00dfff")
     outer.add_child(divider)
 
-    _button(outer,"▶   START DRIVING",_start_game,50)
-    _button(outer,"▦   SELECT MAP",_show_maps,42)
-    var tabs = HBoxContainer.new()
+    var play_button = _button(outer,"▶   START DRIVING",_start_game,58)
+    play_button.add_theme_font_size_override("font_size",18)
+    _button(outer,"▦   SELECT LOCATION",_show_maps,48)
+
+    var nav_title = Label.new()
+    nav_title.text = "YOUR WORLD"
+    nav_title.add_theme_font_size_override("font_size",10)
+    nav_title.add_theme_color_override("font_color",Color("#6f91ad"))
+    outer.add_child(nav_title)
+
+    var tabs = GridContainer.new()
+    tabs.columns = 2
+    tabs.add_theme_constant_override("h_separation",8)
+    tabs.add_theme_constant_override("v_separation",8)
     outer.add_child(tabs)
-    _button(tabs,"GARAGE",_show_cars,40)
-    _button(tabs,"TUNING",_show_upgrades,40)
-    _button(tabs,"CASES",_show_cases,40)
+    _button(tabs,"GARAGE  /  CARS",_show_cars,48)
+    _button(tabs,"TUNING  /  PARTS",_show_upgrades,48)
+    _button(tabs,"CASES  /  REWARDS",_show_cases,48)
+    _button(tabs,"MAPS  /  ROUTES",_show_maps,48)
 
     var content_scroll = ScrollContainer.new()
     content_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -944,49 +993,58 @@ func _build_ui():
     outer.add_child(content_scroll)
     garage_list = VBoxContainer.new()
     garage_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    garage_list.add_theme_constant_override("separation",7)
+    garage_list.add_theme_constant_override("separation",8)
     content_scroll.add_child(garage_list)
 
-    var route_box = PanelContainer.new()
-    route_box.add_theme_stylebox_override("panel",_style_panel(Color("#101e30")))
-    outer.add_child(route_box)
-    var route_inner = VBoxContainer.new()
-    route_box.add_child(route_inner)
-    var route_title = Label.new()
-    route_title.text = "CURRENT LOCATION"
-    route_title.add_theme_font_size_override("font_size",10)
-    route_title.add_theme_color_override("font_color",Color("#8da4bd"))
-    route_inner.add_child(route_title)
-    route_label = Label.new()
-    route_label.text = selected_track
-    route_label.add_theme_font_size_override("font_size",16)
-    route_label.add_theme_color_override("font_color",Color("#ffffff"))
-    route_inner.add_child(route_label)
-    _button(route_inner,"OPEN MAP SELECT",_show_maps,36)
+    var bottom_card = PanelContainer.new()
+    bottom_card.add_theme_stylebox_override("panel",_style_panel(Color("#101e30")))
+    outer.add_child(bottom_card)
+    var bottom_inner = VBoxContainer.new()
+    bottom_card.add_child(bottom_inner)
+    var cash_title = Label.new()
+    cash_title.text = "DRIVER WALLET"
+    cash_title.add_theme_font_size_override("font_size",10)
+    cash_title.add_theme_color_override("font_color",Color("#8da4bd"))
+    bottom_inner.add_child(cash_title)
+    var wallet = Label.new()
+    wallet.text = "$  %s     /     %d OF %d CARS" % [str(cash),owned.size(),CARS.size()]
+    wallet.add_theme_font_size_override("font_size",17)
+    wallet.add_theme_color_override("font_color",Color("#8dffbd"))
+    bottom_inner.add_child(wallet)
 
     var right_title = Label.new()
     right_title.text = "TOKYO  /  MIDNIGHT DISTRICT"
     right_title.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-    right_title.position = Vector2(-420,28)
-    right_title.size = Vector2(395,34)
+    right_title.position = Vector2(-470,112)
+    right_title.size = Vector2(430,36)
     right_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-    right_title.add_theme_font_size_override("font_size",19)
-    right_title.add_theme_color_override("font_color",Color("#dceeff"))
-    right_title.add_theme_color_override("font_shadow_color",Color("#00cfff"))
-    right_title.add_theme_constant_override("shadow_offset_x",1)
-    right_title.add_theme_constant_override("shadow_offset_y",2)
+    right_title.add_theme_font_size_override("font_size",18)
+    right_title.add_theme_color_override("font_color",Color("#e7f4ff"))
     menu_root.add_child(right_title)
     location_label = right_title
 
+    var car_caption_bg = PanelContainer.new()
+    car_caption_bg.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+    car_caption_bg.position = Vector2(-500,-100)
+    car_caption_bg.size = Vector2(455,62)
+    car_caption_bg.add_theme_stylebox_override("panel",_style_panel(Color(0.012,0.025,0.047,0.88)))
+    menu_root.add_child(car_caption_bg)
     car_caption_label = Label.new()
     car_caption_label.text = "YOUR MACHINE  /  %s" % selected_car.to_upper()
-    car_caption_label.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-    car_caption_label.position = Vector2(-445,-64)
-    car_caption_label.size = Vector2(420,34)
     car_caption_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
     car_caption_label.add_theme_font_size_override("font_size",16)
     car_caption_label.add_theme_color_override("font_color",Color("#00dfff"))
-    menu_root.add_child(car_caption_label)
+    car_caption_bg.add_child(car_caption_label)
+
+    var footer = Label.new()
+    footer.text = "WASD  DRIVE     SPACE  HANDBRAKE     C  CAMERA     ESC  BACK"
+    footer.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+    footer.position = Vector2(-610,-36)
+    footer.size = Vector2(565,22)
+    footer.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+    footer.add_theme_font_size_override("font_size",10)
+    footer.add_theme_color_override("font_color",Color("#8da4bd"))
+    menu_root.add_child(footer)
 
     _show_home()
     _refresh_menu_labels()
