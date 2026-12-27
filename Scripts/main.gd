@@ -971,7 +971,8 @@ func _build_ui():
     nav_buttons.clear()
     var viewport_size = get_viewport_rect().size
     var compact = viewport_size.x < 1050.0 or viewport_size.y < 680.0
-    var nav_height = 47 if not compact else 34
+    nav_stack.add_theme_constant_override("separation",6 if not compact else 3)
+    var nav_height = 47 if not compact else 31
     var start_button = _button(nav_stack,"▶   НАЧАТЬ ГОНКУ",_start_game,nav_height)
     start_button.add_theme_font_size_override("font_size",16 if not compact else 12)
     start_button.add_theme_stylebox_override("normal",_style_panel(Color(0.30,0.035,0.57,0.99)))
@@ -992,7 +993,7 @@ func _build_ui():
     bottom_divider.custom_minimum_size = Vector2(0,1)
     bottom_divider.color = Color(0.58,0.27,0.88,0.65)
     nav_stack.add_child(bottom_divider)
-    var discord_button = _button(nav_stack,"◈   ПРИСОЕДИНИТЬСЯ К DISCORD",_open_community,34 if not compact else 27)
+    var discord_button = _button(nav_stack,"◈   ПРИСОЕДИНИТЬСЯ К DISCORD",_open_community,34 if not compact else 25)
     discord_button.add_theme_font_size_override("font_size",12 if not compact else 10)
     var version_label = Label.new()
     version_label.text = "DRIFT LEGENDS  •  v1.1.0"
@@ -1262,6 +1263,7 @@ func _show_settings():
 func _set_master_volume(value: float):
     master_volume = clamp(value,0.0,1.0)
     AudioServer.set_bus_volume_db(0,linear_to_db(max(master_volume,0.001)))
+    _save_game()
 
 func _toggle_vsync():
     var current_mode = DisplayServer.window_get_vsync_mode()
