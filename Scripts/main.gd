@@ -44,6 +44,7 @@ var menu_content
 var hud_root
 var route_label
 var nitro_label
+var nitro = 100.0
 var wheel_rays = []
 var car_visual
 var drift_paid = 0.0
@@ -292,6 +293,18 @@ func _build_touge_pass():
     ]
     var samples = _build_route(mountain_route,14.0,true)
 
+    # Dark, layered mountain silhouettes around the pass.
+    for i in range(12):
+        var hill = MeshInstance3D.new()
+        var hill_mesh = SphereMesh.new()
+        hill_mesh.radius = 1.0
+        hill_mesh.height = 2.0
+        hill.mesh = hill_mesh
+        hill.scale = Vector3(rng.randf_range(42.0,76.0),rng.randf_range(22.0,44.0),rng.randf_range(55.0,95.0))
+        hill.position = Vector3(rng.randf_range(330.0,900.0),rng.randf_range(18.0,42.0),rng.randf_range(-310.0,590.0))
+        hill.material_override = _material("#111f2a",0.0,1.0)
+        add_child(hill)
+
     for i in range(46):
         var x = rng.randf_range(340,850)
         var z = rng.randf_range(-280,560)
@@ -309,7 +322,7 @@ func _build_touge_pass():
         var px = 415.0+side*25.0
         var pz = 260.0-float(i)*46.0
         _box(self,"TougeDirectionBoard",Vector3(2.0,3.0,0.22),Vector3(px,2,pz),"#e5e9f2",0.25)
-        _add_sign(self,"峠",Vector3(px,3.5,pz-0.15),Color("#ff674f"))
+        _add_sign(self,"TOUGE",Vector3(px,3.5,pz-0.15),Color("#ff674f"))
 
 func _add_touge_tree(position: Vector3, scale_value: float):
     var trunk = MeshInstance3D.new()
@@ -493,7 +506,7 @@ func _physics_process(delta):
             rear_count += 1
 
     # Downforce and speed-sensitive yaw/roll damping keep the chassis planted without removing drift.
-    car_root.apply_central_force(-Vector3.UP*current_speed*current_speed*15.0)
+    car_root.apply_central_force(-Vector3.UP*current_speed*current_speed*1.8)
     car_root.apply_torque(Vector3(-car_root.angular_velocity.x*950.0,-car_root.angular_velocity.y*80.0,-car_root.angular_velocity.z*1250.0))
     speed = current_speed*3.6
 
@@ -504,6 +517,7 @@ func _physics_process(delta):
         var points = (current_speed*0.55+rear_slip*18.0)*delta
         drift_paid += points
         lifetime_score += int(points*2.0)
+        best_score = max(best_score,lifetime_score)
         if drift_paid >= 120.0:
             var payout = int(drift_paid/120.0)*35
             cash += payout
@@ -669,6 +683,7 @@ func _build_ui():
     var cinematic_tint = ColorRect.new()
     cinematic_tint.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     cinematic_tint.color = Color(0.008,0.016,0.035,0.16)
+    cinematic_tint.mouse_filter = Control.MOUSE_FILTER_IGNORE
     menu_root.add_child(cinematic_tint)
 
     var left_panel = PanelContainer.new()
