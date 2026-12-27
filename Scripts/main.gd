@@ -1002,10 +1002,30 @@ func _build_ui():
 
 
 func _build_menu_art():
-    var texture = load("res://Assets/UI/main_menu.webp") as Texture2D
-    if texture == null:
-        push_error("Main menu artwork is missing: res://Assets/UI/main_menu.webp")
+    var encoded = ""
+    var artwork_parts = [
+        "res://Assets/UI/main_menu_part01.b64",
+        "res://Assets/UI/main_menu_data_02.b64",
+        "res://Assets/UI/main_menu_data_03.b64",
+        "res://Assets/UI/main_menu_data_04.b64",
+        "res://Assets/UI/main_menu_data_05.b64",
+        "res://Assets/UI/main_menu_data_06.b64",
+        "res://Assets/UI/main_menu_data_07.b64",
+        "res://Assets/UI/main_menu_data_08.b64",
+        "res://Assets/UI/main_menu_data_09.b64"
+    ]
+    for part_path in artwork_parts:
+        var part_file = FileAccess.open(part_path, FileAccess.READ)
+        if part_file == null:
+            push_error("Main menu artwork data is missing: " + part_path)
+            return
+        encoded += part_file.get_as_text().strip_edges()
+    var image = Image.new()
+    var image_error = image.load_webp_from_buffer(Marshalls.base64_to_raw(encoded))
+    if image_error != OK:
+        push_error("Unable to decode DRIFT LEGENDS main menu artwork")
         return
+    var texture = ImageTexture.create_from_image(image)
     menu_art = TextureRect.new()
     menu_art.name = "ExactMainMenuArtwork"
     menu_art.texture = texture
