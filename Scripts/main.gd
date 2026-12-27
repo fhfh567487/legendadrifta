@@ -957,30 +957,11 @@ func _build_ui():
     nav_stack.add_theme_constant_override("separation",5)
     menu_panel.add_child(nav_stack)
 
-    var logo_row = HBoxContainer.new()
-    logo_row.add_theme_constant_override("separation",5)
-    nav_stack.add_child(logo_row)
-    var logo_drift = Label.new()
-    logo_drift.text = "DRIFT"
-    logo_drift.add_theme_font_size_override("font_size",31)
-    logo_drift.add_theme_color_override("font_color",Color("#ffffff"))
-    logo_drift.add_theme_color_override("font_shadow_color",Color("#9d36ff"))
-    logo_drift.add_theme_constant_override("shadow_offset_x",2)
-    logo_drift.add_theme_constant_override("shadow_offset_y",2)
-    logo_row.add_child(logo_drift)
-    var logo_legends = Label.new()
-    logo_legends.text = "LEGENDS"
-    logo_legends.add_theme_font_size_override("font_size",31)
-    logo_legends.add_theme_color_override("font_color",Color("#d45cff"))
-    logo_legends.add_theme_constant_override("shadow_offset_x",1)
-    logo_legends.add_theme_constant_override("shadow_offset_y",2)
-    logo_row.add_child(logo_legends)
-
-    var brand_subtitle = Label.new()
-    brand_subtitle.text = "TOKYO NIGHT RUN  /  SEASON 01"
-    brand_subtitle.add_theme_font_size_override("font_size",10)
-    brand_subtitle.add_theme_color_override("font_color",Color("#70ddff"))
-    nav_stack.add_child(brand_subtitle)
+    var nav_heading = Label.new()
+    nav_heading.text = "ВЫБЕРИ СВОЙ СЛЕД  /  TOKYO NIGHT"
+    nav_heading.add_theme_font_size_override("font_size",11)
+    nav_heading.add_theme_color_override("font_color",Color("#d99bff"))
+    nav_stack.add_child(nav_heading)
 
     var logo_divider = ColorRect.new()
     logo_divider.custom_minimum_size = Vector2(0,2)
@@ -1171,7 +1152,7 @@ func _layout_menu():
     var viewport_size = get_viewport_rect().size
     var compact = viewport_size.x < 1050.0 or viewport_size.y < 680.0
     menu_panel.anchor_left = 0.018
-    menu_panel.anchor_top = 0.025
+    menu_panel.anchor_top = 0.205
     menu_panel.anchor_right = 0.405 if not compact else 0.455
     menu_panel.anchor_bottom = 0.975
     menu_panel.offset_left = 0
@@ -1425,7 +1406,7 @@ func _section(text):
     var label = Label.new()
     label.text = text
     label.add_theme_font_size_override("font_size",17)
-    label.add_theme_color_override("font_color",Color("#00dcff"))
+    label.add_theme_color_override("font_color",Color("#d18cff"))
     garage_list.add_child(label)
 
 func _show_cars():
@@ -1677,7 +1658,7 @@ func _process(delta):
         _update_camera(delta)
 
 func _save_game():
-    var data = {"cash":cash,"stars":stars,"level":player_level,"xp":player_xp,
+    var data = {"cash":cash,"stars":stars,"level":player_level,"xp":player_xp,"volume":master_volume,
         "daily_reward_date":daily_reward_date,"owned":owned,"selected":selected_car,"upgrades":upgrades,
         "best":best_score,"total":lifetime_score,"track":selected_track}
     var file = FileAccess.open(SAVE_PATH,FileAccess.WRITE)
@@ -1698,6 +1679,8 @@ func _load_save():
     player_level = int(data.get("level",player_level))
     player_xp = int(data.get("xp",player_xp))
     daily_reward_date = str(data.get("daily_reward_date",daily_reward_date))
+    master_volume = clamp(float(data.get("volume",master_volume)),0.0,1.0)
+    AudioServer.set_bus_volume_db(0,linear_to_db(max(master_volume,0.001)))
     owned = data.get("owned",owned)
     selected_car = str(data.get("selected",selected_car))
     selected_track = str(data.get("track",selected_track))
