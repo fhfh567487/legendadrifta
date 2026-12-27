@@ -80,6 +80,7 @@ const TIRE_GRIP = 1.55
 func _ready():
     rng.randomize()
     _load_save()
+    AudioServer.set_bus_volume_db(0,linear_to_db(max(master_volume,0.001)))
     _build_world()
     _spawn_car()
     _build_ui()
