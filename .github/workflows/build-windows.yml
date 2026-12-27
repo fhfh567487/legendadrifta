@@ -25,7 +25,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python -m pip install --disable-pip-version-check numpy==2.3.5 trimesh==4.11.1
+          python -m pip install --disable-pip-version-check numpy==2.3.5 scipy trimesh==4.11.1
           python tools/generate_hachi_roku.py
           test -s Assets/Cars/HachiRoku.glb
           ls -lh Assets/Cars/HachiRoku.glb
