@@ -7,10 +7,8 @@ The existing Godot project and its game mechanics are not overwritten.
 
 1. Install/open Unity 6 (6000.0 LTS).
 2. Open this folder as a Unity project: `Unity6MenuPrototype`.
-3. Let Unity resolve the packages.
-4. If TextMeshPro asks for its base resources, import **TMP Essential Resources** from:
-   `Window → TextMeshPro → Import TMP Essential Resources`.
-5. In the Unity menu select:
+3. Let Unity resolve the packages. Unity 6 ships the uGUI/TextMeshPro package with the Editor, so a separate legacy TextMeshPro package is not pinned here.
+4. In the Unity menu select:
    `Drift Legends → Этап 1 — создать серый макет меню`.
 6. Open the generated scene:
    `Assets/Scenes/Stage1_GrayboxMenu.unity`.
