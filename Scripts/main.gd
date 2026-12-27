@@ -14,7 +14,7 @@ const UPGRADE_COST = {"ENGINE":1800, "TURBO":2400, "SUSPENSION":1600, "BRAKES":1
 const SAVE_PATH = "user://drift_legends_save.json"
 const CASE_COST = 2500
 
-var cash = 5000
+var cash = 10000
 var owned = ["Hachi-Roku"]
 var selected_car = "Hachi-Roku"
 var upgrades = {"ENGINE":0, "TURBO":0, "SUSPENSION":0, "BRAKES":0}
@@ -41,6 +41,9 @@ var menu_active = true
 var selected_track = "TOKYO NIGHT LOOP"
 var menu_root
 var menu_content
+var legacy_panel
+var menu_art
+var menu_hotspots: Array = []
 var hud_root
 var route_label
 var location_label
@@ -905,6 +908,7 @@ func _build_ui():
     menu_root.add_child(cinematic_tint)
 
     var left_panel = PanelContainer.new()
+    legacy_panel = left_panel
     left_panel.position = Vector2(24,22)
     left_panel.size = Vector2(370,676)
     left_panel.add_theme_stylebox_override("panel",_style_panel(Color(0.018,0.03,0.055,0.96)))
@@ -988,31 +992,122 @@ func _build_ui():
     car_caption_label.add_theme_color_override("font_color",Color("#00dfff"))
     menu_root.add_child(car_caption_label)
 
+    _build_menu_art()
+    _build_menu_hotspots()
     _show_home()
     _refresh_menu_labels()
     menu_active = true
     menu_root.visible = true
     hud_root.visible = false
 
-func _show_home():
+
+func _build_menu_art():
+    var texture = load("res://Assets/UI/main_menu.webp") as Texture2D
+    if texture == null:
+        push_error("Main menu artwork is missing: res://Assets/UI/main_menu.webp")
+        return
+    menu_art = TextureRect.new()
+    menu_art.name = "ExactMainMenuArtwork"
+    menu_art.texture = texture
+    menu_art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    menu_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+    menu_art.stretch_mode = TextureRect.STRETCH_SCALE
+    menu_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    menu_root.add_child(menu_art)
+
+func _build_menu_hotspots():
+    # Normalized coordinates against the 1664 x 936 reference artwork.
+    _add_menu_hotspot(0.042,0.337,0.274,0.091,_start_game,"НАЧАТЬ ГОНКУ")
+    _add_menu_hotspot(0.042,0.435,0.274,0.074,_show_cars,"ГАРАЖ")
+    _add_menu_hotspot(0.042,0.512,0.274,0.074,_show_upgrades,"ТЮНИНГ")
+    _add_menu_hotspot(0.042,0.587,0.274,0.074,_show_cases,"КЕЙСЫ")
+    _add_menu_hotspot(0.042,0.661,0.274,0.074,_show_maps,"ВЫБОР КАРТ")
+    _add_menu_hotspot(0.042,0.737,0.274,0.074,_show_settings,"НАСТРОЙКИ")
+    _add_menu_hotspot(0.042,0.811,0.274,0.074,_exit_game,"ВЫХОД")
+    _add_menu_hotspot(0.936,0.039,0.052,0.056,_open_cash_store,"МАГАЗИН")
+    _add_menu_hotspot(0.936,0.093,0.052,0.056,_open_star_store,"ЗВЁЗДЫ")
+    _add_menu_hotspot(0.022,0.907,0.274,0.075,_open_community,"DISCORD")
+
+func _add_menu_hotspot(x: float, y: float, w: float, h: float, callback: Callable, hint: String):
+    var button = Button.new()
+    button.name = "MenuHotspot_" + hint
+    button.anchor_left = x
+    button.anchor_top = y
+    button.anchor_right = x+w
+    button.anchor_bottom = y+h
+    button.offset_left = 0
+    button.offset_top = 0
+    button.offset_right = 0
+    button.offset_bottom = 0
+    button.text = ""
+    button.tooltip_text = hint
+    button.flat = true
+    button.focus_mode = Control.FOCUS_NONE
+    button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+    var empty = StyleBoxEmpty.new()
+    button.add_theme_stylebox_override("normal",empty)
+    button.add_theme_stylebox_override("hover",empty)
+    button.add_theme_stylebox_override("pressed",empty)
+    button.pressed.connect(callback)
+    menu_root.add_child(button)
+    menu_hotspots.append(button)
+
+func _set_menu_visual_mode(show_art: bool):
+    if is_instance_valid(menu_art):
+        menu_art.visible = show_art
+    for hotspot in menu_hotspots:
+        if is_instance_valid(hotspot):
+            hotspot.visible = show_art
+    if is_instance_valid(legacy_panel):
+        legacy_panel.visible = not show_art
+    if is_instance_valid(location_label):
+        location_label.visible = not show_art
+    if is_instance_valid(car_caption_label):
+        car_caption_label.visible = not show_art
+
+func _show_settings():
+    _set_menu_visual_mode(false)
     _clear_garage()
-    _section("WELCOME TO THE NIGHT SHIFT")
-    var info = Label.new()
-    info.text = "Easy arcade drift handling.\nTurn into a corner, tap SPACE to swing\nthe rear, then steer through the slide."
-    info.add_theme_font_size_override("font_size",14)
-    info.add_theme_color_override("font_color",Color("#c1d2e5"))
-    info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-    garage_list.add_child(info)
-    var stats = Label.new()
-    stats.text = "\nYOUR GARAGE\n%d / %d CARS\n\nCASH\n$ %s" % [owned.size(),CARS.size(),str(cash)]
-    stats.add_theme_font_size_override("font_size",17)
-    stats.add_theme_color_override("font_color",Color("#eaf3ff"))
-    garage_list.add_child(stats)
+    _section("НАСТРОЙКИ")
+    var current_mode = DisplayServer.window_get_mode()
+    var fullscreen_text = "ВКЛЮЧИТЬ ПОЛНЫЙ ЭКРАН" if current_mode != DisplayServer.WINDOW_MODE_FULLSCREEN else "ОКОННЫЙ РЕЖИМ"
+    _button(garage_list,fullscreen_text,_toggle_fullscreen,52)
+    var hint = Label.new()
+    hint.text = "Управление: WASD / стрелки — ехать, SPACE — ручник, C — камера."
+    hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    hint.add_theme_color_override("font_color",Color("#c1d2e5"))
+    garage_list.add_child(hint)
+    _button(garage_list,"НАЗАД В ГЛАВНОЕ МЕНЮ",_show_home,42)
+
+func _toggle_fullscreen():
+    var current_mode = DisplayServer.window_get_mode()
+    if current_mode == DisplayServer.WINDOW_MODE_FULLSCREEN:
+        DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+    else:
+        DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+    _show_settings()
+
+func _open_cash_store():
+    _toast("МАГАЗИН ПОКА НЕ ПОДКЛЮЧЁН")
+
+func _open_star_store():
+    _toast("ПОКУПКА ЗВЁЗД ПОКА НЕ ДОСТУПНА")
+
+func _open_community():
+    _toast("ССЫЛКА НА DISCORD ЕЩЁ НЕ ДОБАВЛЕНА")
+
+func _exit_game():
+    get_tree().quit()
+
+func _show_home():
+    _set_menu_visual_mode(true)
+    _clear_garage()
 
 func _cycle_track():
     _show_maps()
 
 func _show_maps():
+    _set_menu_visual_mode(false)
     _clear_garage()
     _section("CHOOSE YOUR PLAYGROUND")
     var intro = Label.new()
@@ -1072,6 +1167,7 @@ func _section(text):
     garage_list.add_child(label)
 
 func _show_cars():
+    _set_menu_visual_mode(false)
     _clear_garage()
     _section("YOUR CARS")
     for car in CARS:
@@ -1087,6 +1183,7 @@ func _show_cars():
     _button(garage_list,"BACK",_show_home,38)
 
 func _show_upgrades():
+    _set_menu_visual_mode(false)
     _clear_garage()
     _section("PERFORMANCE UPGRADES")
     for key in ["ENGINE","TURBO","SUSPENSION","BRAKES"]:
@@ -1098,6 +1195,7 @@ func _show_upgrades():
     _button(garage_list,"BACK",_show_home,38)
 
 func _show_cases():
+    _set_menu_visual_mode(false)
     _clear_garage()
     _section("MYSTERY CAR CASE")
     _button(garage_list,"OPEN CASE  —  $2,500",_open_case,56)
