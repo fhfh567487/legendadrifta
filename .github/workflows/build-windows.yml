@@ -1,0 +1,38 @@
+name: Build Windows EXE
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows:
+    name: Export DRIFT LEGENDS for Windows
+    runs-on: ubuntu-latest
+    container:
+      image: barichello/godot-ci:4.3.0
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Import project and export Windows executable
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          godot --version
+          godot --headless --editor --path . --quit
+          godot --headless --path . --export-release "Windows Desktop" build/DRIFT_LEGENDS.exe
+          test -s build/DRIFT_LEGENDS.exe
+          ls -lh build/DRIFT_LEGENDS.exe
+
+      - name: Upload Windows build
+        uses: actions/upload-artifact@v4
+        with:
+          name: DRIFT-LEGENDS-WINDOWS
+          path: build/DRIFT_LEGENDS.exe
+          if-no-files-found: error
+          retention-days: 30
