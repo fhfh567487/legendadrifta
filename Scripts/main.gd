@@ -268,14 +268,22 @@ func _add_sign(parent: Node3D, text_value: String, local_pos: Vector3, glow: Col
     board_material.emission_enabled = true
     board_material.emission = glow*0.12
     board.material_override = board_material
-    var sign = Label3D.new()
-    sign.text = text_value
-    sign.font_size = 46
-    sign.pixel_size = 0.012
-    sign.position = local_pos+Vector3(0,0,-0.19)
-    sign.modulate = glow
-    sign.outline_size = 7
-    parent.add_child(sign)
+
+    # Build luminous pseudo-kanji glyphs from actual geometry, avoiding font-dependent 3D text.
+    var glyph_count = min(7,max(3,text_value.length()))
+    var first_x = local_pos.x-float(glyph_count-1)*0.82
+    for glyph_index in range(glyph_count):
+        var gx = first_x+float(glyph_index)*1.64
+        var pattern = (glyph_index+text_value.length())%4
+        var bar_w = 0.94 if pattern%2==0 else 0.68
+        _box(parent,"NeonGlyphTop",Vector3(bar_w,0.13,0.08),Vector3(gx,local_pos.y+0.86,local_pos.z-0.22),glow)
+        _box(parent,"NeonGlyphBottom",Vector3(bar_w,0.13,0.08),Vector3(gx,local_pos.y-0.86,local_pos.z-0.22),glow)
+        _box(parent,"NeonGlyphLeft",Vector3(0.13,1.58,0.08),Vector3(gx-bar_w*0.5,local_pos.y,local_pos.z-0.22),glow)
+        _box(parent,"NeonGlyphRight",Vector3(0.13,1.58,0.08),Vector3(gx+bar_w*0.5,local_pos.y,local_pos.z-0.22),glow)
+        if pattern!=1:
+            _box(parent,"NeonGlyphMiddle",Vector3(bar_w,0.12,0.08),Vector3(gx,local_pos.y,local_pos.z-0.22),glow)
+        if pattern==2:
+            _box(parent,"NeonGlyphDiagonal",Vector3(0.12,1.45,0.08),Vector3(gx,local_pos.y,local_pos.z-0.27),glow)
 
 func _build_tokyo_loop():
     var city_route = [
