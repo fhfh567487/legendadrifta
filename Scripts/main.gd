@@ -77,7 +77,10 @@ func _box(parent, node_name, size, position, hex_color, metallic = 0.0):
     mesh.size = size
     mesh_instance.mesh = mesh
     mesh_instance.position = position
-    mesh_instance.material_override = _material(hex_color, metallic)
+    if hex_color is Material:
+        mesh_instance.material_override = hex_color
+    else:
+        mesh_instance.material_override = _material(hex_color, metallic)
     parent.add_child(mesh_instance)
     return mesh_instance
 
