@@ -581,7 +581,7 @@ func _physics_process(delta):
         var longitudinal_speed = point_velocity.dot(wheel_forward)
         var lateral_speed = point_velocity.dot(wheel_right)
 
-        var drift_assist = handbrake or (abs(steer_input)>0.12 and abs(longitudinal_speed)>6.0 and throttle>0.0)
+        var drift_assist = handbrake or (abs(steer_input)>0.18 and abs(longitudinal_speed)>5.0)
         var mu = TIRE_GRIP*(1.10+int(upgrades.SUSPENSION)*0.035)
         if not wheel_data.front and drift_assist:
             mu *= 0.24 if handbrake else 0.48
@@ -601,7 +601,7 @@ func _physics_process(delta):
             else:
                 longitudinal_force = throttle*engine_force*0.48
             if handbrake:
-                longitudinal_force -= sign(longitudinal_speed)*(4300.0+int(upgrades.BRAKES)*250.0)
+                longitudinal_force -= sign(longitudinal_speed)*(3000.0+int(upgrades.BRAKES)*220.0)
 
         longitudinal_force = clamp(longitudinal_force,-max_tire_force,max_tire_force)
         var total_force = normal*spring_force + wheel_right*lateral_force + wheel_forward*longitudinal_force
@@ -613,7 +613,7 @@ func _physics_process(delta):
 
     # Friendly arcade yaw assist: steering + handbrake gently help the rear rotate.
     if current_speed > 3.0 and abs(steer_input) > 0.01:
-        var yaw_assist = current_speed*(185.0 if handbrake else 105.0)
+        var yaw_assist = current_speed*(245.0 if handbrake else 145.0)
         car_root.apply_torque(Vector3.UP*(-steer_input*yaw_assist))
 
     # Mild downforce and body damping keep the car readable without killing slides.
@@ -898,7 +898,7 @@ func _show_home():
     _clear_garage()
     _section("WELCOME TO THE NIGHT SHIFT")
     var info = Label.new()
-    info.text = "Slide through the neon streets,\nlink corners on the mountain pass,\nand build your own drift machine."
+    info.text = "Easy arcade drift handling.\nTurn into a corner, tap SPACE to swing\nthe rear, then steer through the slide."
     info.add_theme_font_size_override("font_size",14)
     info.add_theme_color_override("font_color",Color("#c1d2e5"))
     info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -987,6 +987,7 @@ func _show_upgrades():
         _button(garage_list,"%s   LV.%d / 5    —    $%d" % [key,level,price],
             func(): _buy_upgrade(key),54)
     _section("CASH: $"+str(cash))
+    _button(garage_list,"BACK",_show_home,38)
 
 func _show_cases():
     _clear_garage()
