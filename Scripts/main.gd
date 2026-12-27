@@ -46,6 +46,7 @@ var route_label
 var nitro_label
 var nitro = 100.0
 var wheel_rays = []
+var wheel_visuals = []
 var car_visual
 var drift_paid = 0.0
 const WHEEL_RADIUS = 0.48
@@ -379,6 +380,7 @@ func _spawn_car():
     if is_instance_valid(car_root):
         car_root.queue_free()
     wheel_rays.clear()
+    wheel_visuals.clear()
     car_root = RigidBody3D.new()
     car_root.name = "PlayerDriftCar"
     car_root.mass = 1250.0
@@ -408,22 +410,101 @@ func _spawn_car():
         var paint_mesh = car_visual.find_child("Paint",true,false)
         if paint_mesh is MeshInstance3D:
             paint_mesh.material_override = _material(data.color,0.76,0.22)
+        # GLB tyre and rim meshes are replaced with animated wheel assemblies.
+        for baked_name in ["Rubber","Rim","Brake"]:
+            var baked_wheel_mesh = car_visual.find_child(baked_name,true,false)
+            if baked_wheel_mesh is MeshInstance3D:
+                baked_wheel_mesh.visible = false
     else:
         push_error("HachiRoku.glb is missing. Build the project with the model generation workflow.")
         _box(car_root,"EmergencyBody",Vector3(2.15,0.72,4.3),Vector3(0,0.55,0),data.color,0.72)
 
-    # Four suspension raycasts: front axle is on local +Z before the model's 180-degree heading.
-    for x in [-0.91,0.91]:
+    # Four spring raycasts and matching animated visual wheels.
+    for x in [-1.06,1.06]:
         for z in [1.34,-1.34]:
+            var front_wheel = z>0
+            wheel_visuals.append(_create_wheel_assembly(car_root,x,z,front_wheel))
             var ray = RayCast3D.new()
-            ray.name = "FrontSuspension" if z>0 else "RearSuspension"
-            ray.position = Vector3(x,0.55,z)
+            ray.name = "FrontSuspension" if front_wheel else "RearSuspension"
+            ray.position = Vector3(x*0.86,0.55,z)
             ray.target_position = Vector3(0,-1.05,0)
             ray.enabled = true
             ray.collide_with_bodies = true
             ray.collide_with_areas = false
             car_root.add_child(ray)
-            wheel_rays.append({"ray":ray,"front":z>0,"side":x})
+            wheel_rays.append({"ray":ray,"front":front_wheel,"side":x})
+
+func _create_wheel_assembly(parent: Node3D, x: float, z: float, front: bool) -> Dictionary:
+    var steer_root = Node3D.new()
+    steer_root.name = "SteeredFrontWheel" if front else "RearWheel"
+    steer_root.position = Vector3(x,0.43,z)
+    parent.add_child(steer_root)
+
+    var spin_root = Node3D.new()
+    spin_root.name = "WheelSpin"
+    steer_root.add_child(spin_root)
+
+    var tire = MeshInstance3D.new()
+    var tire_mesh = CylinderMesh.new()
+    tire_mesh.top_radius = WHEEL_RADIUS
+    tire_mesh.bottom_radius = WHEEL_RADIUS
+    tire_mesh.height = 0.32
+    tire_mesh.radial_segments = 40
+    tire_mesh.rings = 2
+    tire.mesh = tire_mesh
+    tire.rotation.z = PI*0.5
+    tire.material_override = _material("#090c11",0.02,0.9)
+    spin_root.add_child(tire)
+
+    var disc = MeshInstance3D.new()
+    var disc_mesh = CylinderMesh.new()
+    disc_mesh.top_radius = 0.315
+    disc_mesh.bottom_radius = 0.315
+    disc_mesh.height = 0.055
+    disc_mesh.radial_segments = 40
+    disc.mesh = disc_mesh
+    disc.rotation.z = PI*0.5
+    disc.material_override = _material("#7d8996",0.88,0.25)
+    spin_root.add_child(disc)
+
+    for side in [-0.17,0.17]:
+        var rim_face = MeshInstance3D.new()
+        var face_mesh = CylinderMesh.new()
+        face_mesh.top_radius = 0.275
+        face_mesh.bottom_radius = 0.275
+        face_mesh.height = 0.045
+        face_mesh.radial_segments = 40
+        rim_face.mesh = face_mesh
+        rim_face.position.x = side
+        rim_face.rotation.z = PI*0.5
+        rim_face.material_override = _material("#b9c9d8",0.92,0.2)
+        spin_root.add_child(rim_face)
+
+        for spoke_index in range(10):
+            var angle = TAU*float(spoke_index)/10.0
+            var spoke = MeshInstance3D.new()
+            var spoke_mesh = BoxMesh.new()
+            spoke_mesh.size = Vector3(0.055,0.31,0.055)
+            spoke.mesh = spoke_mesh
+            spoke.position = Vector3(side,0.14*sin(angle),0.14*cos(angle))
+            spoke.rotation.x = angle
+            spoke.material_override = _material("#d7e1eb",0.9,0.18)
+            spin_root.add_child(spoke)
+
+    var hub = MeshInstance3D.new()
+    var hub_mesh = CylinderMesh.new()
+    hub_mesh.top_radius = 0.105
+    hub_mesh.bottom_radius = 0.105
+    hub_mesh.height = 0.36
+    hub_mesh.radial_segments = 32
+    hub.mesh = hub_mesh
+    hub.rotation.z = PI*0.5
+    hub.material_override = _material("#e2e8f0",0.96,0.16)
+    spin_root.add_child(hub)
+
+    var caliper = _box(spin_root,"BrakeCaliper",Vector3(0.10,0.24,0.15),Vector3(0.18,0.13,0.22),"#c64048",0.55)
+    return {"steer_root":steer_root,"spin_root":spin_root,"front":front}
+
 
     car_root.freeze = menu_active
     car_root.sleeping = false
@@ -447,6 +528,10 @@ func _physics_process(delta):
     var steering_angle = steer_input*0.55*lerp(0.75,1.0,speed_factor)
     var data = _car_data(selected_car)
     var engine_force = 4300.0*(1.0+int(upgrades.ENGINE)*0.12+int(upgrades.TURBO)*0.16)*float(data.power)
+    for wheel_visual in wheel_visuals:
+        if wheel_visual.front:
+            wheel_visual.steer_root.rotation.y = -steering_angle
+        wheel_visual.spin_root.rotate_x(forward_speed*delta/WHEEL_RADIUS)
     if nitro_active:
         engine_force *= 1.8
         nitro = max(0.0,nitro-24.0*delta)
