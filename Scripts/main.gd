@@ -591,9 +591,12 @@ func _button(parent, text, callback, height = 42):
     var button = Button.new()
     button.text = text
     button.custom_minimum_size = Vector2(0,height)
+    button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     button.add_theme_font_size_override("font_size",14)
+    button.add_theme_color_override("font_color",Color("#f0f6ff"))
     button.add_theme_stylebox_override("normal",_style_panel(Color("#152338")))
     button.add_theme_stylebox_override("hover",_style_panel(Color("#17475c")))
+    button.add_theme_stylebox_override("pressed",_style_panel(Color("#087d9a")))
     button.pressed.connect(callback)
     parent.add_child(button)
     return button
@@ -602,74 +605,175 @@ func _build_ui():
     var layer = CanvasLayer.new()
     add_child(layer)
 
-    var hud = PanelContainer.new()
-    hud.position = Vector2(20,18)
-    hud.custom_minimum_size = Vector2(285,128)
-    hud.add_theme_stylebox_override("panel",_style_panel(Color(0.025,0.04,0.075,0.9)))
-    layer.add_child(hud)
-    var stack = VBoxContainer.new()
-    hud.add_child(stack)
-    var title = Label.new()
-    title.text = "DRIFT  /  LEGENDS"
-    title.add_theme_font_size_override("font_size",22)
-    title.add_theme_color_override("font_color",Color("#00dcff"))
-    stack.add_child(title)
+    # In-game HUD is hidden until the player enters the track.
+    hud_root = Control.new()
+    hud_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    layer.add_child(hud_root)
+
+    var hud_card = PanelContainer.new()
+    hud_card.position = Vector2(18,16)
+    hud_card.custom_minimum_size = Vector2(275,128)
+    hud_card.add_theme_stylebox_override("panel",_style_panel(Color(0.025,0.04,0.075,0.9)))
+    hud_root.add_child(hud_card)
+    var hud_stack = VBoxContainer.new()
+    hud_card.add_child(hud_stack)
+    var hud_title = Label.new()
+    hud_title.text = "DRIFT  /  LEGENDS"
+    hud_title.add_theme_font_size_override("font_size",20)
+    hud_title.add_theme_color_override("font_color",Color("#00dcff"))
+    hud_stack.add_child(hud_title)
     cash_label = Label.new()
-    cash_label.add_theme_font_size_override("font_size",19)
+    cash_label.add_theme_font_size_override("font_size",18)
     cash_label.add_theme_color_override("font_color",Color("#85ffb1"))
-    stack.add_child(cash_label)
+    hud_stack.add_child(cash_label)
     speed_label = Label.new()
     speed_label.add_theme_font_size_override("font_size",28)
-    stack.add_child(speed_label)
+    speed_label.add_theme_color_override("font_color",Color.WHITE)
+    hud_stack.add_child(speed_label)
     score_label = Label.new()
     score_label.add_theme_color_override("font_color",Color("#ffc76b"))
-    stack.add_child(score_label)
+    hud_stack.add_child(score_label)
+    nitro_label = Label.new()
+    nitro_label.text = "NITRO  100%"
+    nitro_label.add_theme_color_override("font_color",Color("#63ddff"))
+    hud_stack.add_child(nitro_label)
 
     var bottom = HBoxContainer.new()
-    bottom.position = Vector2(20,660)
-    layer.add_child(bottom)
-    _button(bottom,"GARAGE  [TAB]",_toggle_garage)
-    _button(bottom,"RESPAWN",_spawn_car)
-    _button(bottom,"CAMERA  [C]",func(): camera_far = not camera_far)
+    bottom.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+    bottom.position = Vector2(18,-58)
+    hud_root.add_child(bottom)
+    _button(bottom,"GARAGE  [TAB]",_toggle_garage,42)
+    _button(bottom,"RESPAWN",_respawn_car,42)
+    _button(bottom,"CAMERA  [C]",func(): camera_far = not camera_far,42)
 
     toast_label = Label.new()
     toast_label.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-    toast_label.position = Vector2(-240,-110)
+    toast_label.position = Vector2(-240,-105)
     toast_label.size = Vector2(480,48)
     toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     toast_label.add_theme_font_size_override("font_size",22)
     toast_label.add_theme_color_override("font_color",Color("#ffe28a"))
     layer.add_child(toast_label)
+    hud_root.visible = false
 
-    garage = PanelContainer.new()
-    garage.position = Vector2(900,18)
-    garage.size = Vector2(360,650)
-    garage.add_theme_stylebox_override("panel",_style_panel(Color(0.025,0.04,0.075,0.97)))
-    layer.add_child(garage)
+    # Main menu remains over the live 3D scene, so the selected car is always visible on the right.
+    menu_root = Control.new()
+    menu_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    layer.add_child(menu_root)
+    garage = menu_root
+
+    var cinematic_tint = ColorRect.new()
+    cinematic_tint.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    cinematic_tint.color = Color(0.008,0.016,0.035,0.16)
+    menu_root.add_child(cinematic_tint)
+
+    var left_panel = PanelContainer.new()
+    left_panel.position = Vector2(24,22)
+    left_panel.size = Vector2(345,676)
+    left_panel.add_theme_stylebox_override("panel",_style_panel(Color(0.018,0.03,0.055,0.94)))
+    menu_root.add_child(left_panel)
+
     var outer = VBoxContainer.new()
-    garage.add_child(outer)
-    var header = HBoxContainer.new()
-    outer.add_child(header)
-    var heading = Label.new()
-    heading.text = "GARAGE / TUNING"
-    heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    heading.add_theme_font_size_override("font_size",20)
-    heading.add_theme_color_override("font_color",Color("#00dcff"))
-    header.add_child(heading)
-    _button(header,"CLOSE",func(): garage.visible = false,34)
+    outer.add_theme_constant_override("separation",10)
+    left_panel.add_child(outer)
+
+    var brand = Label.new()
+    brand.text = "DRIFT"
+    brand.add_theme_font_size_override("font_size",43)
+    brand.add_theme_color_override("font_color",Color("#f5f8ff"))
+    outer.add_child(brand)
+    var subtitle = Label.new()
+    subtitle.text = "LEGENDS  /  TOKYO NIGHT RUN"
+    subtitle.add_theme_font_size_override("font_size",12)
+    subtitle.add_theme_color_override("font_color",Color("#00dcff"))
+    outer.add_child(subtitle)
+
+    var divider = ColorRect.new()
+    divider.custom_minimum_size = Vector2(0,2)
+    divider.color = Color("#00cbe9")
+    outer.add_child(divider)
+
+    _button(outer,"▶   START DRIVING",_start_game,52)
     var tabs = HBoxContainer.new()
     outer.add_child(tabs)
-    _button(tabs,"CARS",_show_cars,36)
-    _button(tabs,"TUNING",_show_upgrades,36)
-    _button(tabs,"CASES",_show_cases,36)
-    var scroll = ScrollContainer.new()
-    scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-    outer.add_child(scroll)
+    _button(tabs,"GARAGE",_show_cars,40)
+    _button(tabs,"TUNING",_show_upgrades,40)
+    _button(tabs,"CASES",_show_cases,40)
+
+    var content_scroll = ScrollContainer.new()
+    content_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    content_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+    outer.add_child(content_scroll)
     garage_list = VBoxContainer.new()
     garage_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    scroll.add_child(garage_list)
-    garage.visible = false
-    _show_cars()
+    garage_list.add_theme_constant_override("separation",7)
+    content_scroll.add_child(garage_list)
+
+    var route_box = PanelContainer.new()
+    route_box.add_theme_stylebox_override("panel",_style_panel(Color("#101e30")))
+    outer.add_child(route_box)
+    var route_inner = VBoxContainer.new()
+    route_box.add_child(route_inner)
+    var route_title = Label.new()
+    route_title.text = "CURRENT LOCATION"
+    route_title.add_theme_font_size_override("font_size",10)
+    route_title.add_theme_color_override("font_color",Color("#8da4bd"))
+    route_inner.add_child(route_title)
+    route_label = Label.new()
+    route_label.text = selected_track
+    route_label.add_theme_font_size_override("font_size",16)
+    route_label.add_theme_color_override("font_color",Color("#ffffff"))
+    route_inner.add_child(route_label)
+    _button(route_inner,"CHANGE ROUTE  ↻",_cycle_track,36)
+
+    var right_title = Label.new()
+    right_title.text = "TOKYO  /  MIDNIGHT DISTRICT"
+    right_title.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+    right_title.position = Vector2(-420,28)
+    right_title.size = Vector2(395,34)
+    right_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+    right_title.add_theme_font_size_override("font_size",19)
+    right_title.add_theme_color_override("font_color",Color("#dceeff"))
+    right_title.add_theme_color_override("font_shadow_color",Color("#00cfff"))
+    right_title.add_theme_constant_override("shadow_offset_x",1)
+    right_title.add_theme_constant_override("shadow_offset_y",2)
+    menu_root.add_child(right_title)
+
+    var car_caption = Label.new()
+    car_caption.text = "YOUR MACHINE  /  %s" % selected_car.to_upper()
+    car_caption.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+    car_caption.position = Vector2(-445,-64)
+    car_caption.size = Vector2(420,34)
+    car_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+    car_caption.add_theme_font_size_override("font_size",16)
+    car_caption.add_theme_color_override("font_color",Color("#00dfff"))
+    menu_root.add_child(car_caption)
+
+    _show_home()
+    menu_active = true
+    menu_root.visible = true
+    hud_root.visible = false
+
+func _show_home():
+    _clear_garage()
+    _section("WELCOME TO THE NIGHT SHIFT")
+    var info = Label.new()
+    info.text = "Slide through the neon streets,\nlink corners on the mountain pass,\nand build your own drift machine."
+    info.add_theme_font_size_override("font_size",14)
+    info.add_theme_color_override("font_color",Color("#c1d2e5"))
+    info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    garage_list.add_child(info)
+    var stats = Label.new()
+    stats.text = "\nYOUR GARAGE\n%d / %d CARS\n\nCASH\n$ %s" % [owned.size(),CARS.size(),str(cash)]
+    stats.add_theme_font_size_override("font_size",17)
+    stats.add_theme_color_override("font_color",Color("#eaf3ff"))
+    garage_list.add_child(stats)
+
+func _cycle_track():
+    selected_track = "AKINA TOUGE" if selected_track == "TOKYO NIGHT LOOP" else "TOKYO NIGHT LOOP"
+    if is_instance_valid(route_label):
+        route_label.text = selected_track
+    _toast("ROUTE: "+selected_track)
 
 func _clear_garage():
     for child in garage_list.get_children():
@@ -779,9 +883,33 @@ func _open_case():
     _show_cases()
 
 func _toggle_garage():
-    garage.visible = not garage.visible
-    if garage.visible:
+    if not is_instance_valid(menu_root):
+        return
+    menu_root.visible = not menu_root.visible
+    menu_active = menu_root.visible
+    if is_instance_valid(car_root):
+        car_root.freeze = menu_active
+        car_root.sleeping = false
+    hud_root.visible = not menu_active
+    if menu_active:
         _show_cars()
+    else:
+        _toast("BACK TO THE STREETS")
+
+func _start_game():
+    menu_active = false
+    menu_root.visible = false
+    hud_root.visible = true
+    var start = _track_start()
+    car_root.freeze = true
+    car_root.global_position = start+Vector3.UP*0.85
+    car_root.rotation = Vector3(0,_track_heading(),0)
+    car_root.linear_velocity = Vector3.ZERO
+    car_root.angular_velocity = Vector3.ZERO
+    car_root.sleeping = false
+    car_root.freeze = false
+    _toast("TOKYO IS YOURS  —  W A S D / SPACE")
+    _refresh_hud()
 
 func _refresh_hud():
     if not is_instance_valid(cash_label):
@@ -789,6 +917,8 @@ func _refresh_hud():
     cash_label.text = "$ "+str(cash)
     speed_label.text = "%03d KM/H" % int(speed)
     score_label.text = "DRIFT  %d   •   BEST %d" % [lifetime_score,best_score]
+    if is_instance_valid(nitro_label):
+        nitro_label.text = "NITRO  %d%%  [SHIFT]" % int(nitro)
 
 func _toast(text):
     toast_label.text = text
@@ -798,16 +928,22 @@ func _input(event):
     if event is InputEventKey and event.pressed and not event.echo:
         if event.keycode == KEY_TAB:
             _toggle_garage()
-        elif event.keycode == KEY_C:
+        elif event.keycode == KEY_C and not menu_active:
             camera_far = not camera_far
-        elif event.keycode == KEY_ESCAPE and garage.visible:
-            garage.visible = false
+        elif event.keycode == KEY_ESCAPE:
+            if menu_active:
+                _start_game()
+            else:
+                _toggle_garage()
 
 func _process(delta):
     if toast_time > 0.0:
         toast_time -= delta
         if toast_time <= 0.0:
             toast_label.text = ""
+    if menu_active and is_instance_valid(car_root):
+        car_root.rotation.y += delta*0.10
+        _update_camera(delta)
 
 func _save_game():
     var data = {"cash":cash,"owned":owned,"selected":selected_car,"upgrades":upgrades,
