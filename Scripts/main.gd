@@ -969,7 +969,7 @@ func _build_ui():
     nav_stack.add_child(logo_divider)
 
     nav_buttons.clear()
-    var viewport_size = get_viewport_rect().size
+    var viewport_size = get_viewport().get_visible_rect().size
     var compact = viewport_size.x < 1050.0 or viewport_size.y < 680.0
     nav_stack.add_theme_constant_override("separation",6 if not compact else 3)
     var nav_height = 47 if not compact else 31
@@ -1150,7 +1150,7 @@ func _build_ui():
 func _layout_menu():
     if not is_instance_valid(menu_panel) or not is_instance_valid(profile_panel) or not is_instance_valid(menu_content_panel):
         return
-    var viewport_size = get_viewport_rect().size
+    var viewport_size = get_viewport().get_visible_rect().size
     var compact = viewport_size.x < 1050.0 or viewport_size.y < 680.0
     menu_panel.anchor_left = 0.018
     menu_panel.anchor_top = 0.205
