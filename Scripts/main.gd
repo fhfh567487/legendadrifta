@@ -338,7 +338,8 @@ func _add_touge_tree(position: Vector3, scale_value: float):
     trunk.material_override = _material("#332b28")
     add_child(trunk)
     var crown = MeshInstance3D.new()
-    var crown_mesh = ConeMesh.new()
+    var crown_mesh = CylinderMesh.new()
+    crown_mesh.top_radius = 0.0
     crown_mesh.bottom_radius = 1.25*scale_value
     crown_mesh.height = 3.4*scale_value
     crown.mesh = crown_mesh
