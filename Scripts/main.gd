@@ -1073,17 +1073,18 @@ func _add_menu_hotspot(x: float, y: float, w: float, h: float, callback: Callabl
     menu_hotspots.append(button)
 
 func _set_menu_visual_mode(show_art: bool):
+    var display_art = show_art and is_instance_valid(menu_art)
     if is_instance_valid(menu_art):
-        menu_art.visible = show_art
+        menu_art.visible = display_art
     for hotspot in menu_hotspots:
         if is_instance_valid(hotspot):
-            hotspot.visible = show_art
+            hotspot.visible = display_art
     if is_instance_valid(legacy_panel):
-        legacy_panel.visible = not show_art
+        legacy_panel.visible = not display_art
     if is_instance_valid(location_label):
-        location_label.visible = not show_art
+        location_label.visible = not display_art
     if is_instance_valid(car_caption_label):
-        car_caption_label.visible = not show_art
+        car_caption_label.visible = not display_art
 
 func _show_settings():
     _set_menu_visual_mode(false)
@@ -1120,8 +1121,21 @@ func _exit_game():
     get_tree().quit()
 
 func _show_home():
-    _set_menu_visual_mode(true)
+    var artwork_ready = is_instance_valid(menu_art)
+    _set_menu_visual_mode(artwork_ready)
     _clear_garage()
+    if not artwork_ready:
+        _section("WELCOME TO THE NIGHT SHIFT")
+        var fallback_info = Label.new()
+        fallback_info.text = "Easy arcade drift handling.\\nTurn into a corner, tap SPACE to swing\\nthe rear, then steer through the slide."
+        fallback_info.add_theme_font_size_override("font_size",14)
+        fallback_info.add_theme_color_override("font_color",Color("#c1d2e5"))
+        garage_list.add_child(fallback_info)
+        var fallback_stats = Label.new()
+        fallback_stats.text = "\\nYOUR GARAGE\\n%d / %d CARS\\n\\nCASH\\n$ %s" % [owned.size(),CARS.size(),str(cash)]
+        fallback_stats.add_theme_font_size_override("font_size",17)
+        fallback_stats.add_theme_color_override("font_color",Color("#eaf3ff"))
+        garage_list.add_child(fallback_stats)
 
 func _cycle_track():
     _show_maps()
