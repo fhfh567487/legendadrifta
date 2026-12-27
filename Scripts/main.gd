@@ -112,11 +112,12 @@ func _build_world():
     moonlight.shadow_enabled = true
     add_child(moonlight)
 
-    _static_box(self, "TokyoWorldFloor", Vector3(1800,1.0,1800), Vector3(260,-0.5,100), "#151b27", 0.08)
+    _static_box(self, "TokyoWorldFloor", Vector3(4000,1.0,3000), Vector3(800,-0.5,100), "#151b27", 0.08)
     _build_tokyo_district()
     _build_tokyo_loop()
     _build_touge_pass()
     _build_tokyo_landmarks()
+    _build_industrial_map()
 
     camera = Camera3D.new()
     camera.current = true
@@ -379,6 +380,94 @@ func _build_tokyo_landmarks():
     tower_light.light_energy = 1.1
     add_child(tower_light)
 
+
+func _build_industrial_map():
+    var file = FileAccess.open("res://Assets/Maps/industrial_map_data.json", FileAccess.READ)
+    if file == null:
+        push_warning("Industrial map data is missing")
+        return
+    var data = JSON.parse_string(file.get_as_text())
+    if typeof(data) != TYPE_DICTIONARY:
+        push_warning("Industrial map data is invalid")
+        return
+    var origin_x = float(data.get("origin_x", 1400.0))
+    # Elevated industrial terrain base; the original BeamNG map uses Z-up coordinates.
+    _static_box(self, "IndustrialGround", Vector3(1100, 2.0, 1100),
+        Vector3(origin_x, 32.0, 0.0), "#34383a", 0.02)
+
+    var object_root = Node3D.new()
+    object_root.name = "IndustrialStaticObjects"
+    add_child(object_root)
+    for item in data.get("objects", []):
+        if item.size() < 9:
+            continue
+        var px = origin_x + float(item[0])
+        var py = float(item[1])
+        var pz = float(item[2])
+        var sx = max(0.35, float(item[3]))
+        var sy = max(0.35, float(item[4]))
+        var sz = max(0.35, float(item[5]))
+        var yaw_value = float(item[6])
+        var annotation = str(item[7])
+        var model_name = str(item[8]).to_lower()
+        var tint = Color("#59636a")
+        if "container" in model_name:
+            tint = Color("#8b5541") if "brown" in model_name else Color("#426b7c")
+        elif "bld" in model_name or "warehouse" in model_name or annotation == "BUILDINGS":
+            tint = Color("#777a78")
+        elif "barrier" in model_name or "bollard" in model_name or "pillar" in model_name:
+            tint = Color("#b4b1a7")
+        elif "fence" in model_name or "rail" in model_name:
+            tint = Color("#59646a")
+        elif "crane" in model_name:
+            tint = Color("#d4a84e")
+        var body = _static_box(object_root, "Industrial_" + model_name.get_basename(),
+            Vector3(sx, sy, sz), Vector3(px, py + sy * 0.5, pz), tint, 0.18)
+        body.rotation.y = -yaw_value
+
+    # Rebuild the wider road ribbons from the source map's road spline nodes.
+    var road_tool = SurfaceTool.new()
+    road_tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+    var road_vertex_count = 0
+    for road in data.get("roads", []):
+        if road.size() < 2:
+            continue
+        var nodes = road[0]
+        var half_width = float(road[1]) * 0.5
+        for i in range(nodes.size() - 1):
+            var a: Vector3 = Vector3(origin_x + float(nodes[i][0]), float(nodes[i][1]) + 0.18, float(nodes[i][2]))
+            var b: Vector3 = Vector3(origin_x + float(nodes[i + 1][0]), float(nodes[i + 1][1]) + 0.18, float(nodes[i + 1][2]))
+            var forward = Vector3(b.x - a.x, 0.0, b.z - a.z)
+            if forward.length() < 1.0:
+                continue
+            forward = forward.normalized()
+            var side = Vector3(-forward.z, 0.0, forward.x) * half_width
+            var a1 = a - side
+            var a2 = a + side
+            var b1 = b - side
+            var b2 = b + side
+            road_tool.set_normal(Vector3.UP)
+            road_tool.add_vertex(a1)
+            road_tool.add_vertex(b1)
+            road_tool.add_vertex(b2)
+            road_tool.add_vertex(a1)
+            road_tool.add_vertex(b2)
+            road_tool.add_vertex(a2)
+            road_vertex_count += 6
+    if road_vertex_count > 0:
+        var road_mesh = road_tool.commit()
+        var road_body = StaticBody3D.new()
+        road_body.name = "IndustrialRoadNetwork"
+        add_child(road_body)
+        var road_visual = MeshInstance3D.new()
+        road_visual.mesh = road_mesh
+        road_visual.material_override = _material("#303235", 0.05, 0.88)
+        road_body.add_child(road_visual)
+        var road_collision = CollisionShape3D.new()
+        var road_shape = ConcavePolygonShape3D.new()
+        road_shape.set_faces(road_mesh.get_faces())
+        road_collision.shape = road_shape
+        road_body.add_child(road_collision)
 
 func _car_data(car_name):
     for car in CARS:
@@ -680,12 +769,16 @@ func _emit_smoke(delta):
 func _track_start() -> Vector3:
     if selected_track == "AKINA TOUGE":
         return Vector3(420,0.15,300)
+    if selected_track == "DRIFT INDUSTRIAL":
+        return Vector3(1245,40.5,-155)
     return Vector3(-150,0.15,160)
 
 func _track_heading() -> float:
     if selected_track == "AKINA TOUGE":
         var direction = Vector3(480-420,0,245-300).normalized()
         return atan2(direction.x,direction.z)
+    if selected_track == "DRIFT INDUSTRIAL":
+        return 0.0
     return PI
 
 func _update_camera(delta):
@@ -943,6 +1036,14 @@ func _show_maps():
     touge_desc.add_theme_color_override("font_color",Color("#9eb2c9"))
     garage_list.add_child(touge_desc)
 
+    var industrial_title = "✓  DRIFT INDUSTRIAL" if selected_track=="DRIFT INDUSTRIAL" else "DRIFT INDUSTRIAL"
+    _button(garage_list,industrial_title,func(): _select_track("DRIFT INDUSTRIAL"),58)
+    var industrial_desc = Label.new()
+    industrial_desc.text = "INDUSTRIAL PORT / containers / warehouses / drift course"
+    industrial_desc.add_theme_font_size_override("font_size",12)
+    industrial_desc.add_theme_color_override("font_color",Color("#9eb2c9"))
+    garage_list.add_child(industrial_desc)
+
     _section("SELECTED: "+selected_track)
     _button(garage_list,"BACK TO MAIN MENU",_show_home,42)
 
@@ -951,7 +1052,7 @@ func _select_track(track_name: String):
     if is_instance_valid(route_label):
         route_label.text = selected_track
     if is_instance_valid(location_label):
-        location_label.text = "TOKYO  /  MIDNIGHT DISTRICT" if selected_track=="TOKYO NIGHT LOOP" else "AKINA  /  MOUNTAIN PASS"
+        location_label.text = "TOKYO  /  MIDNIGHT DISTRICT" if selected_track=="TOKYO NIGHT LOOP" else ("INDUSTRIAL  /  PORT DISTRICT" if selected_track=="DRIFT INDUSTRIAL" else "AKINA  /  MOUNTAIN PASS")
     _show_maps()
     _save_game()
     _toast("MAP SELECTED: "+selected_track)
