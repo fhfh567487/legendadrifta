@@ -16,6 +16,20 @@ jobs:
       - name: Checkout source
         uses: actions/checkout@v4
 
+      - name: Set up Python for procedural car assets
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Generate detailed Hachi-Roku 3D model
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip install --disable-pip-version-check numpy==2.3.5 trimesh==4.11.1
+          python tools/generate_hachi_roku.py
+          test -s Assets/Cars/HachiRoku.glb
+          ls -lh Assets/Cars/HachiRoku.glb
+
       - name: Download Godot 4.3 and Windows export templates
         shell: bash
         run: |
