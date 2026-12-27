@@ -45,11 +45,27 @@ var legacy_panel
 var menu_art
 var menu_hotspots: Array = []
 var hud_root
+var menu_panel
+var menu_content_panel
+var profile_panel
+var player_name_label
+var profile_level_label
+var profile_xp_label
+var profile_xp_bar
+var menu_cash_label
+var menu_stars_label
+var page_title_label
+var nav_buttons: Array = []
 var route_label
 var location_label
 var car_caption_label
 var nitro_label
 var nitro = 100.0
+var stars = 0
+var player_level = 1
+var player_xp = 0
+var daily_reward_date = ""
+var master_volume = 0.8
 var wheel_rays = []
 var wheel_visuals = []
 var car_visual
@@ -726,6 +742,7 @@ func _physics_process(delta):
         if drift_paid >= 120.0:
             var payout = int(drift_paid/120.0)*35
             cash += payout
+            _add_player_xp(max(1,payout*2))
             drift_paid = fmod(drift_paid,120.0)
             _toast("TOKYO DRIFT  +$%d" % payout)
             _save_game()
@@ -827,10 +844,39 @@ func _button(parent, text, callback, height = 42):
     button.custom_minimum_size = Vector2(0,height)
     button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     button.add_theme_font_size_override("font_size",14)
-    button.add_theme_color_override("font_color",Color("#f0f6ff"))
-    button.add_theme_stylebox_override("normal",_style_panel(Color("#152338")))
-    button.add_theme_stylebox_override("hover",_style_panel(Color("#17475c")))
-    button.add_theme_stylebox_override("pressed",_style_panel(Color("#087d9a")))
+    button.add_theme_color_override("font_color",Color("#f5f2ff"))
+    button.add_theme_color_override("font_hover_color",Color.WHITE)
+    button.add_theme_color_override("font_pressed_color",Color("#f1dcff"))
+    var normal_style = _style_panel(Color(0.055,0.035,0.105,0.96))
+    normal_style.border_color = Color(0.38,0.20,0.62,0.72)
+    var hover_style = _style_panel(Color(0.18,0.055,0.32,0.98))
+    hover_style.border_color = Color("#d34dff")
+    hover_style.shadow_color = Color(0.60,0.10,1.0,0.24)
+    hover_style.shadow_size = 12
+    var pressed_style = _style_panel(Color(0.30,0.08,0.48,1.0))
+    pressed_style.border_color = Color("#f0a4ff")
+    button.add_theme_stylebox_override("normal",normal_style)
+    button.add_theme_stylebox_override("hover",hover_style)
+    button.add_theme_stylebox_override("pressed",pressed_style)
+    button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+    button.pivot_offset = Vector2(90,20)
+    button.resized.connect(func(): button.pivot_offset = button.size*0.5)
+    button.mouse_entered.connect(func():
+        var hover_tween = button.create_tween()
+        hover_tween.tween_property(button,"scale",Vector2(1.025,1.025),0.11)
+    )
+    button.mouse_exited.connect(func():
+        var leave_tween = button.create_tween()
+        leave_tween.tween_property(button,"scale",Vector2.ONE,0.12)
+    )
+    button.button_down.connect(func():
+        var press_tween = button.create_tween()
+        press_tween.tween_property(button,"scale",Vector2(0.985,0.985),0.06)
+    )
+    button.button_up.connect(func():
+        var release_tween = button.create_tween()
+        release_tween.tween_property(button,"scale",Vector2.ONE,0.10)
+    )
     button.pressed.connect(callback)
     parent.add_child(button)
     return button
@@ -839,7 +885,7 @@ func _build_ui():
     var layer = CanvasLayer.new()
     add_child(layer)
 
-    # In-game HUD is hidden until the player enters the track.
+    # In-game HUD is kept separate from the main menu.
     hud_root = Control.new()
     hud_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     layer.add_child(hud_root)
@@ -847,14 +893,14 @@ func _build_ui():
     var hud_card = PanelContainer.new()
     hud_card.position = Vector2(18,16)
     hud_card.custom_minimum_size = Vector2(292,148)
-    hud_card.add_theme_stylebox_override("panel",_style_panel(Color(0.025,0.04,0.075,0.9)))
+    hud_card.add_theme_stylebox_override("panel",_style_panel(Color(0.025,0.04,0.075,0.92)))
     hud_root.add_child(hud_card)
     var hud_stack = VBoxContainer.new()
     hud_card.add_child(hud_stack)
     var hud_title = Label.new()
     hud_title.text = "DRIFT  /  LEGENDS"
     hud_title.add_theme_font_size_override("font_size",20)
-    hud_title.add_theme_color_override("font_color",Color("#00dcff"))
+    hud_title.add_theme_color_override("font_color",Color("#d66cff"))
     hud_stack.add_child(hud_title)
     cash_label = Label.new()
     cash_label.add_theme_font_size_override("font_size",18)
@@ -873,7 +919,7 @@ func _build_ui():
     drift_hint.add_theme_color_override("font_color",Color("#93b9d1"))
     hud_stack.add_child(drift_hint)
     nitro_label = Label.new()
-    nitro_label.text = "NITRO  100%"
+    nitro_label.text = "NITRO  100%  [SHIFT]"
     nitro_label.add_theme_color_override("font_color",Color("#63ddff"))
     hud_stack.add_child(nitro_label)
 
@@ -885,121 +931,269 @@ func _build_ui():
     _button(bottom,"RESPAWN",_respawn_car,42)
     _button(bottom,"CAMERA  [C]",func(): camera_far = not camera_far,42)
 
-    toast_label = Label.new()
-    toast_label.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-    toast_label.position = Vector2(-240,-105)
-    toast_label.size = Vector2(480,48)
-    toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    toast_label.add_theme_font_size_override("font_size",22)
-    toast_label.add_theme_color_override("font_color",Color("#ffe28a"))
-    layer.add_child(toast_label)
-    hud_root.visible = false
-
-    # Main menu remains over the live 3D scene, so the selected car is always visible on the right.
     menu_root = Control.new()
+    menu_root.name = "MainMenu"
     menu_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     layer.add_child(menu_root)
-    garage = menu_root
+
+    # The reference artwork is only the cinematic backdrop. Menu widgets are real controls.
+    _build_menu_art()
+    if is_instance_valid(menu_art):
+        menu_art.z_index = -20
 
     var cinematic_tint = ColorRect.new()
     cinematic_tint.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-    cinematic_tint.color = Color(0.008,0.016,0.035,0.16)
+    cinematic_tint.color = Color(0.008,0.006,0.025,0.10)
     cinematic_tint.mouse_filter = Control.MOUSE_FILTER_IGNORE
     menu_root.add_child(cinematic_tint)
 
-    var left_panel = PanelContainer.new()
-    legacy_panel = left_panel
-    left_panel.position = Vector2(24,22)
-    left_panel.size = Vector2(370,676)
-    left_panel.add_theme_stylebox_override("panel",_style_panel(Color(0.018,0.03,0.055,0.96)))
-    menu_root.add_child(left_panel)
+    menu_panel = PanelContainer.new()
+    menu_panel.name = "LiveNavigationPanel"
+    menu_panel.add_theme_stylebox_override("panel",_style_panel(Color(0.012,0.010,0.035,0.97)))
+    menu_root.add_child(menu_panel)
 
-    var outer = VBoxContainer.new()
-    outer.add_theme_constant_override("separation",10)
-    left_panel.add_child(outer)
+    var nav_stack = VBoxContainer.new()
+    nav_stack.name = "NavigationStack"
+    nav_stack.add_theme_constant_override("separation",5)
+    menu_panel.add_child(nav_stack)
 
-    var brand = Label.new()
-    brand.text = "DRIFT  LEGENDS"
-    brand.add_theme_font_size_override("font_size",31)
-    brand.add_theme_color_override("font_color",Color("#f5f8ff"))
-    outer.add_child(brand)
-    var subtitle = Label.new()
-    subtitle.text = "LEGENDS  /  TOKYO NIGHT RUN"
-    subtitle.add_theme_font_size_override("font_size",12)
-    subtitle.add_theme_color_override("font_color",Color("#00dcff"))
-    outer.add_child(subtitle)
+    var logo_row = HBoxContainer.new()
+    logo_row.add_theme_constant_override("separation",5)
+    nav_stack.add_child(logo_row)
+    var logo_drift = Label.new()
+    logo_drift.text = "DRIFT"
+    logo_drift.add_theme_font_size_override("font_size",31)
+    logo_drift.add_theme_color_override("font_color",Color("#ffffff"))
+    logo_drift.add_theme_color_override("font_shadow_color",Color("#9d36ff"))
+    logo_drift.add_theme_constant_override("shadow_offset_x",2)
+    logo_drift.add_theme_constant_override("shadow_offset_y",2)
+    logo_row.add_child(logo_drift)
+    var logo_legends = Label.new()
+    logo_legends.text = "LEGENDS"
+    logo_legends.add_theme_font_size_override("font_size",31)
+    logo_legends.add_theme_color_override("font_color",Color("#d45cff"))
+    logo_legends.add_theme_constant_override("shadow_offset_x",1)
+    logo_legends.add_theme_constant_override("shadow_offset_y",2)
+    logo_row.add_child(logo_legends)
 
-    var divider = ColorRect.new()
-    divider.custom_minimum_size = Vector2(0,2)
-    divider.color = Color("#00cbe9")
-    outer.add_child(divider)
+    var brand_subtitle = Label.new()
+    brand_subtitle.text = "TOKYO NIGHT RUN  /  SEASON 01"
+    brand_subtitle.add_theme_font_size_override("font_size",10)
+    brand_subtitle.add_theme_color_override("font_color",Color("#70ddff"))
+    nav_stack.add_child(brand_subtitle)
 
-    _button(outer,"▶   START DRIVING",_start_game,50)
-    _button(outer,"▦   SELECT MAP",_show_maps,42)
-    var tabs = HBoxContainer.new()
-    outer.add_child(tabs)
-    _button(tabs,"GARAGE",_show_cars,40)
-    _button(tabs,"TUNING",_show_upgrades,40)
-    _button(tabs,"CASES",_show_cases,40)
+    var logo_divider = ColorRect.new()
+    logo_divider.custom_minimum_size = Vector2(0,2)
+    logo_divider.color = Color("#b14cff")
+    nav_stack.add_child(logo_divider)
 
+    nav_buttons.clear()
+    var viewport_size = get_viewport_rect().size
+    var compact = viewport_size.x < 1050.0 or viewport_size.y < 680.0
+    var nav_height = 47 if not compact else 34
+    var start_button = _button(nav_stack,"▶   НАЧАТЬ ГОНКУ",_start_game,nav_height)
+    start_button.add_theme_font_size_override("font_size",16 if not compact else 12)
+    start_button.add_theme_stylebox_override("normal",_style_panel(Color(0.30,0.035,0.57,0.99)))
+    start_button.add_theme_stylebox_override("hover",_style_panel(Color(0.48,0.07,0.80,1.0)))
+    nav_buttons.append(start_button)
+    nav_buttons.append(_button(nav_stack,"▦   ГАРАЖ",_show_cars,nav_height))
+    nav_buttons.append(_button(nav_stack,"⚙   ТЮНИНГ",_show_upgrades,nav_height))
+    nav_buttons.append(_button(nav_stack,"◇   КЕЙСЫ",_show_cases,nav_height))
+    nav_buttons.append(_button(nav_stack,"⌖   ВЫБОР КАРТ",_show_maps,nav_height))
+    nav_buttons.append(_button(nav_stack,"☼   НАСТРОЙКИ",_show_settings,nav_height))
+    nav_buttons.append(_button(nav_stack,"↪   ВЫХОД",_exit_game,nav_height))
+
+    var nav_spacer = Control.new()
+    nav_spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    nav_stack.add_child(nav_spacer)
+
+    var bottom_divider = ColorRect.new()
+    bottom_divider.custom_minimum_size = Vector2(0,1)
+    bottom_divider.color = Color(0.58,0.27,0.88,0.65)
+    nav_stack.add_child(bottom_divider)
+    var discord_button = _button(nav_stack,"◈   ПРИСОЕДИНИТЬСЯ К DISCORD",_open_community,34 if not compact else 27)
+    discord_button.add_theme_font_size_override("font_size",12 if not compact else 10)
+    var version_label = Label.new()
+    version_label.text = "DRIFT LEGENDS  •  v1.1.0"
+    version_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    version_label.add_theme_font_size_override("font_size",10)
+    version_label.add_theme_color_override("font_color",Color("#8990b9"))
+    nav_stack.add_child(version_label)
+
+    # Dynamic profile values and currency controls.
+    profile_panel = PanelContainer.new()
+    profile_panel.name = "LivePlayerProfile"
+    profile_panel.add_theme_stylebox_override("panel",_style_panel(Color(0.012,0.010,0.035,0.96)))
+    menu_root.add_child(profile_panel)
+    var profile_row = HBoxContainer.new()
+    profile_row.add_theme_constant_override("separation",10)
+    profile_panel.add_child(profile_row)
+
+    var avatar = Label.new()
+    avatar.text = "P"
+    avatar.custom_minimum_size = Vector2(48,48)
+    avatar.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    avatar.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+    avatar.add_theme_font_size_override("font_size",25)
+    avatar.add_theme_color_override("font_color",Color("#ffffff"))
+    avatar.add_theme_stylebox_override("normal",_style_panel(Color(0.25,0.08,0.40,0.98)))
+    profile_row.add_child(avatar)
+
+    var profile_info = VBoxContainer.new()
+    profile_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    profile_info.add_theme_constant_override("separation",2)
+    profile_row.add_child(profile_info)
+    player_name_label = Label.new()
+    player_name_label.text = "PLAYER"
+    player_name_label.add_theme_font_size_override("font_size",15)
+    player_name_label.add_theme_color_override("font_color",Color("#ffffff"))
+    profile_info.add_child(player_name_label)
+    profile_level_label = Label.new()
+    profile_level_label.add_theme_font_size_override("font_size",11)
+    profile_level_label.add_theme_color_override("font_color",Color("#d7a7ff"))
+    profile_info.add_child(profile_level_label)
+    profile_xp_bar = ProgressBar.new()
+    profile_xp_bar.custom_minimum_size = Vector2(120,9)
+    profile_xp_bar.show_percentage = false
+    profile_xp_bar.add_theme_stylebox_override("background",_style_panel(Color(0.10,0.08,0.16,1.0)))
+    profile_xp_bar.add_theme_stylebox_override("fill",_style_panel(Color("#b34dff")))
+    profile_info.add_child(profile_xp_bar)
+    profile_xp_label = Label.new()
+    profile_xp_label.add_theme_font_size_override("font_size",9)
+    profile_xp_label.add_theme_color_override("font_color",Color("#9ba6c8"))
+    profile_info.add_child(profile_xp_label)
+
+    var wallet = VBoxContainer.new()
+    wallet.add_theme_constant_override("separation",3)
+    profile_row.add_child(wallet)
+    var cash_row = HBoxContainer.new()
+    cash_row.add_theme_constant_override("separation",4)
+    wallet.add_child(cash_row)
+    menu_cash_label = Label.new()
+    menu_cash_label.custom_minimum_size = Vector2(83,0)
+    menu_cash_label.text = "$ "+str(cash)
+    menu_cash_label.add_theme_font_size_override("font_size",13)
+    menu_cash_label.add_theme_color_override("font_color",Color("#9dffbd"))
+    cash_row.add_child(menu_cash_label)
+    var cash_plus = _button(cash_row,"+",_open_cash_store,27)
+    cash_plus.custom_minimum_size = Vector2(28,27)
+    var star_row = HBoxContainer.new()
+    star_row.add_theme_constant_override("separation",4)
+    wallet.add_child(star_row)
+    menu_stars_label = Label.new()
+    menu_stars_label.custom_minimum_size = Vector2(83,0)
+    menu_stars_label.text = "★ "+str(stars)
+    menu_stars_label.add_theme_font_size_override("font_size",13)
+    menu_stars_label.add_theme_color_override("font_color",Color("#ffe17a"))
+    star_row.add_child(menu_stars_label)
+    var star_plus = _button(star_row,"+",_open_star_store,27)
+    star_plus.custom_minimum_size = Vector2(28,27)
+
+    menu_content_panel = PanelContainer.new()
+    menu_content_panel.name = "MenuSectionPanel"
+    menu_content_panel.visible = false
+    menu_content_panel.modulate.a = 0.0
+    menu_content_panel.add_theme_stylebox_override("panel",_style_panel(Color(0.014,0.012,0.045,0.97)))
+    menu_root.add_child(menu_content_panel)
+    var content_stack = VBoxContainer.new()
+    content_stack.add_theme_constant_override("separation",8)
+    menu_content_panel.add_child(content_stack)
+    var content_header = HBoxContainer.new()
+    content_stack.add_child(content_header)
+    page_title_label = Label.new()
+    page_title_label.text = "DRIFT LEGENDS"
+    page_title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    page_title_label.add_theme_font_size_override("font_size",18)
+    page_title_label.add_theme_color_override("font_color",Color("#e4a0ff"))
+    content_header.add_child(page_title_label)
+    _button(content_header,"×",_show_home,32)
+    var content_separator = ColorRect.new()
+    content_separator.custom_minimum_size = Vector2(0,2)
+    content_separator.color = Color("#a83dff")
+    content_stack.add_child(content_separator)
     var content_scroll = ScrollContainer.new()
     content_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
     content_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-    outer.add_child(content_scroll)
+    content_stack.add_child(content_scroll)
     garage_list = VBoxContainer.new()
     garage_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     garage_list.add_theme_constant_override("separation",7)
     content_scroll.add_child(garage_list)
 
-    var route_box = PanelContainer.new()
-    route_box.add_theme_stylebox_override("panel",_style_panel(Color("#101e30")))
-    outer.add_child(route_box)
-    var route_inner = VBoxContainer.new()
-    route_box.add_child(route_inner)
-    var route_title = Label.new()
-    route_title.text = "CURRENT LOCATION"
-    route_title.add_theme_font_size_override("font_size",10)
-    route_title.add_theme_color_override("font_color",Color("#8da4bd"))
-    route_inner.add_child(route_title)
-    route_label = Label.new()
-    route_label.text = selected_track
-    route_label.add_theme_font_size_override("font_size",16)
-    route_label.add_theme_color_override("font_color",Color("#ffffff"))
-    route_inner.add_child(route_label)
-    _button(route_inner,"OPEN MAP SELECT",_show_maps,36)
+    var version_corner = PanelContainer.new()
+    version_corner.anchor_left = 0.88
+    version_corner.anchor_top = 0.94
+    version_corner.anchor_right = 0.985
+    version_corner.anchor_bottom = 0.99
+    version_corner.add_theme_stylebox_override("panel",_style_panel(Color(0.012,0.010,0.035,0.90)))
+    menu_root.add_child(version_corner)
+    var version_corner_label = Label.new()
+    version_corner_label.text = "v1.1.0  •  TOKYO"
+    version_corner_label.add_theme_font_size_override("font_size",10)
+    version_corner_label.add_theme_color_override("font_color",Color("#cba3ff"))
+    version_corner.add_child(version_corner_label)
 
-    var right_title = Label.new()
-    right_title.text = "TOKYO  /  MIDNIGHT DISTRICT"
-    right_title.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-    right_title.position = Vector2(-420,28)
-    right_title.size = Vector2(395,34)
-    right_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-    right_title.add_theme_font_size_override("font_size",19)
-    right_title.add_theme_color_override("font_color",Color("#dceeff"))
-    right_title.add_theme_color_override("font_shadow_color",Color("#00cfff"))
-    right_title.add_theme_constant_override("shadow_offset_x",1)
-    right_title.add_theme_constant_override("shadow_offset_y",2)
-    menu_root.add_child(right_title)
-    location_label = right_title
+    toast_label = Label.new()
+    toast_label.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+    toast_label.position = Vector2(-270,-95)
+    toast_label.size = Vector2(540,42)
+    toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    toast_label.add_theme_font_size_override("font_size",20)
+    toast_label.add_theme_color_override("font_color",Color("#ffe28a"))
+    layer.add_child(toast_label)
 
-    car_caption_label = Label.new()
-    car_caption_label.text = "YOUR MACHINE  /  %s" % selected_car.to_upper()
-    car_caption_label.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-    car_caption_label.position = Vector2(-445,-64)
-    car_caption_label.size = Vector2(420,34)
-    car_caption_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-    car_caption_label.add_theme_font_size_override("font_size",16)
-    car_caption_label.add_theme_color_override("font_color",Color("#00dfff"))
-    menu_root.add_child(car_caption_label)
-
-    _build_menu_art()
-    _build_menu_hotspots()
+    _layout_menu()
+    get_viewport().size_changed.connect(_layout_menu)
     _show_home()
-    _refresh_menu_labels()
+    _refresh_profile()
+    _refresh_hud()
     menu_active = true
     menu_root.visible = true
     hud_root.visible = false
 
+    menu_root.modulate = Color(1,1,1,0)
+    var entrance = create_tween()
+    entrance.tween_property(menu_root,"modulate",Color.WHITE,0.65)
+    menu_panel.scale = Vector2(0.97,0.97)
+    menu_panel.pivot_offset = menu_panel.size*0.5
+    var panel_entrance = create_tween()
+    panel_entrance.tween_property(menu_panel,"scale",Vector2.ONE,0.42).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+    for i in range(nav_buttons.size()):
+        var nav_button: Button = nav_buttons[i]
+        nav_button.modulate.a = 0.0
+        var button_entrance = create_tween()
+        button_entrance.tween_interval(0.08+float(i)*0.045)
+        button_entrance.tween_property(nav_button,"modulate:a",1.0,0.20)
+
+func _layout_menu():
+    if not is_instance_valid(menu_panel) or not is_instance_valid(profile_panel) or not is_instance_valid(menu_content_panel):
+        return
+    var viewport_size = get_viewport_rect().size
+    var compact = viewport_size.x < 1050.0 or viewport_size.y < 680.0
+    menu_panel.anchor_left = 0.018
+    menu_panel.anchor_top = 0.025
+    menu_panel.anchor_right = 0.405 if not compact else 0.455
+    menu_panel.anchor_bottom = 0.975
+    menu_panel.offset_left = 0
+    menu_panel.offset_top = 0
+    menu_panel.offset_right = 0
+    menu_panel.offset_bottom = 0
+    profile_panel.anchor_left = 0.625 if not compact else 0.465
+    profile_panel.anchor_top = 0.020
+    profile_panel.anchor_right = 0.985
+    profile_panel.anchor_bottom = 0.205 if not compact else 0.255
+    profile_panel.offset_left = 0
+    profile_panel.offset_top = 0
+    profile_panel.offset_right = 0
+    profile_panel.offset_bottom = 0
+    menu_content_panel.anchor_left = 0.415 if not compact else 0.465
+    menu_content_panel.anchor_top = 0.245 if not compact else 0.285
+    menu_content_panel.anchor_right = 0.665 if not compact else 0.985
+    menu_content_panel.anchor_bottom = 0.94
+    menu_content_panel.offset_left = 0
+    menu_content_panel.offset_top = 0
+    menu_content_panel.offset_right = 0
+    menu_content_panel.offset_bottom = 0
 
 func _build_menu_art():
     var encoded = ""
@@ -1015,9 +1209,9 @@ func _build_menu_art():
         "res://Assets/UI/main_menu_data_09.b64"
     ]
     for part_path in artwork_parts:
-        var part_file = FileAccess.open(part_path, FileAccess.READ)
+        var part_file = FileAccess.open(part_path,FileAccess.READ)
         if part_file == null:
-            push_error("Main menu artwork data is missing: " + part_path)
+            push_error("Main menu artwork data is missing: "+part_path)
             return
         encoded += part_file.get_as_text().strip_edges()
     var image = Image.new()
@@ -1027,78 +1221,71 @@ func _build_menu_art():
         return
     var texture = ImageTexture.create_from_image(image)
     menu_art = TextureRect.new()
-    menu_art.name = "ExactMainMenuArtwork"
+    menu_art.name = "CinematicTokyoBackground"
     menu_art.texture = texture
     menu_art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     menu_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-    menu_art.stretch_mode = TextureRect.STRETCH_SCALE
+    menu_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
     menu_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
     menu_root.add_child(menu_art)
 
-func _build_menu_hotspots():
-    # Normalized coordinates against the 1664 x 936 reference artwork.
-    _add_menu_hotspot(0.042,0.337,0.274,0.091,_start_game,"НАЧАТЬ ГОНКУ")
-    _add_menu_hotspot(0.042,0.435,0.274,0.074,_show_cars,"ГАРАЖ")
-    _add_menu_hotspot(0.042,0.512,0.274,0.074,_show_upgrades,"ТЮНИНГ")
-    _add_menu_hotspot(0.042,0.587,0.274,0.074,_show_cases,"КЕЙСЫ")
-    _add_menu_hotspot(0.042,0.661,0.274,0.074,_show_maps,"ВЫБОР КАРТ")
-    _add_menu_hotspot(0.042,0.737,0.274,0.074,_show_settings,"НАСТРОЙКИ")
-    _add_menu_hotspot(0.042,0.811,0.274,0.074,_exit_game,"ВЫХОД")
-    _add_menu_hotspot(0.936,0.039,0.052,0.056,_open_cash_store,"МАГАЗИН")
-    _add_menu_hotspot(0.936,0.093,0.052,0.056,_open_star_store,"ЗВЁЗДЫ")
-    _add_menu_hotspot(0.022,0.907,0.274,0.075,_open_community,"DISCORD")
-
-func _add_menu_hotspot(x: float, y: float, w: float, h: float, callback: Callable, hint: String):
-    var button = Button.new()
-    button.name = "MenuHotspot_" + hint
-    button.anchor_left = x
-    button.anchor_top = y
-    button.anchor_right = x+w
-    button.anchor_bottom = y+h
-    button.offset_left = 0
-    button.offset_top = 0
-    button.offset_right = 0
-    button.offset_bottom = 0
-    button.text = ""
-    button.tooltip_text = hint
-    button.flat = true
-    button.focus_mode = Control.FOCUS_NONE
-    button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-    var empty = StyleBoxEmpty.new()
-    button.add_theme_stylebox_override("normal",empty)
-    button.add_theme_stylebox_override("hover",empty)
-    button.add_theme_stylebox_override("pressed",empty)
-    button.pressed.connect(callback)
-    menu_root.add_child(button)
-    menu_hotspots.append(button)
-
 func _set_menu_visual_mode(show_art: bool):
-    var display_art = show_art and is_instance_valid(menu_art)
-    if is_instance_valid(menu_art):
-        menu_art.visible = display_art
-    for hotspot in menu_hotspots:
-        if is_instance_valid(hotspot):
-            hotspot.visible = display_art
-    if is_instance_valid(legacy_panel):
-        legacy_panel.visible = not display_art
-    if is_instance_valid(location_label):
-        location_label.visible = not display_art
-    if is_instance_valid(car_caption_label):
-        car_caption_label.visible = not display_art
-
+    if not is_instance_valid(menu_content_panel):
+        return
+    if show_art:
+        menu_content_panel.visible = false
+        menu_content_panel.modulate.a = 0.0
+    else:
+        menu_content_panel.visible = true
+        menu_content_panel.modulate.a = 0.0
+        var panel_tween = create_tween()
+        panel_tween.tween_property(menu_content_panel,"modulate:a",1.0,0.22)
 func _show_settings():
     _set_menu_visual_mode(false)
     _clear_garage()
-    _section("НАСТРОЙКИ")
+    page_title_label.text = "НАСТРОЙКИ"
+    _section("ЭКРАН")
     var current_mode = DisplayServer.window_get_mode()
     var fullscreen_text = "ВКЛЮЧИТЬ ПОЛНЫЙ ЭКРАН" if current_mode != DisplayServer.WINDOW_MODE_FULLSCREEN else "ОКОННЫЙ РЕЖИМ"
-    _button(garage_list,fullscreen_text,_toggle_fullscreen,52)
+    _button(garage_list,fullscreen_text,_toggle_fullscreen,48)
+
+    var vsync_mode = DisplayServer.window_get_vsync_mode()
+    var vsync_text = "V-SYNC: ВКЛЮЧЁН" if vsync_mode != DisplayServer.VSYNC_DISABLED else "V-SYNC: ВЫКЛЮЧЕН"
+    _button(garage_list,vsync_text,_toggle_vsync,44)
+
+    _section("ЗВУК")
+    var volume_label = Label.new()
+    volume_label.text = "Громкость: %d%%" % int(master_volume*100.0)
+    volume_label.add_theme_color_override("font_color",Color("#d8c8ed"))
+    garage_list.add_child(volume_label)
+    var volume_slider = HSlider.new()
+    volume_slider.min_value = 0.0
+    volume_slider.max_value = 1.0
+    volume_slider.step = 0.05
+    volume_slider.value = master_volume
+    volume_slider.custom_minimum_size = Vector2(0,28)
+    volume_slider.value_changed.connect(func(value):
+        _set_master_volume(value)
+        volume_label.text = "Громкость: %d%%" % int(value*100.0)
+    )
+    garage_list.add_child(volume_slider)
+
+    _section("УПРАВЛЕНИЕ")
     var hint = Label.new()
-    hint.text = "Управление: WASD / стрелки — ехать, SPACE — ручник, C — камера."
+    hint.text = "W / ↑ — газ\nS / ↓ — тормоз и задний ход\nA / D или ← / → — поворот\nSPACE — ручник и занос\nSHIFT — нитро\nC — смена камеры\nTAB — гараж во время заезда"
     hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     hint.add_theme_color_override("font_color",Color("#c1d2e5"))
     garage_list.add_child(hint)
     _button(garage_list,"НАЗАД В ГЛАВНОЕ МЕНЮ",_show_home,42)
+
+func _set_master_volume(value: float):
+    master_volume = clamp(value,0.0,1.0)
+    AudioServer.set_bus_volume_db(0,linear_to_db(max(master_volume,0.001)))
+
+func _toggle_vsync():
+    var current_mode = DisplayServer.window_get_vsync_mode()
+    DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED if current_mode != DisplayServer.VSYNC_DISABLED else DisplayServer.VSYNC_ENABLED)
+    _show_settings()
 
 func _toggle_fullscreen():
     var current_mode = DisplayServer.window_get_mode()
@@ -1109,13 +1296,48 @@ func _toggle_fullscreen():
     _show_settings()
 
 func _open_cash_store():
-    _toast("МАГАЗИН ПОКА НЕ ПОДКЛЮЧЁН")
+    _set_menu_visual_mode(false)
+    _clear_garage()
+    page_title_label.text = "ДЕНЬГИ"
+    _section("КАК ЗАРАБАТЫВАТЬ")
+    var info = Label.new()
+    info.text = "Деньги начисляются за реальные заносы во время заезда. Каждые 120 очков заноса дают $35. Улучшения и новые машины покупаются за заработанные деньги."
+    info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    info.add_theme_color_override("font_color",Color("#d3c4e7"))
+    garage_list.add_child(info)
+    _button(garage_list,"НАЧАТЬ ГОНКУ",_start_game,48)
+    _button(garage_list,"НАЗАД",_show_home,38)
 
 func _open_star_store():
-    _toast("ПОКУПКА ЗВЁЗД ПОКА НЕ ДОСТУПНА")
+    _set_menu_visual_mode(false)
+    _clear_garage()
+    page_title_label.text = "ЗВЁЗДЫ"
+    _section("БЕСПЛАТНЫЕ НАГРАДЫ")
+    var info = Label.new()
+    info.text = "Звёзды выдаются за повышение уровня и ежедневный вход. За каждый новый уровень — 2 звезды. Ежедневную награду можно забрать один раз в день."
+    info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    info.add_theme_color_override("font_color",Color("#d3c4e7"))
+    garage_list.add_child(info)
+    var today = Time.get_date_string_from_system()
+    var reward_text = "НАГРАДА УЖЕ ПОЛУЧЕНА СЕГОДНЯ" if daily_reward_date == today else "ЗАБРАТЬ 1 ★"
+    _button(garage_list,reward_text,_claim_daily_stars,48)
+    _button(garage_list,"НАЗАД",_show_home,38)
+
+func _claim_daily_stars():
+    var today = Time.get_date_string_from_system()
+    if daily_reward_date == today:
+        _toast("ЕЖЕДНЕВНАЯ НАГРАДА УЖЕ ПОЛУЧЕНА")
+        return
+    daily_reward_date = today
+    stars += 1
+    _save_game()
+    _refresh_profile()
+    _toast("ЕЖЕДНЕВНАЯ НАГРАДА: +1 ★")
+    _open_star_store()
 
 func _open_community():
-    _toast("ССЫЛКА НА DISCORD ЕЩЁ НЕ ДОБАВЛЕНА")
+    OS.shell_open("https://discord.com/app")
+    _toast("ОТКРЫВАЮ DISCORD")
 
 func _exit_game():
     get_tree().quit()
@@ -1124,16 +1346,21 @@ func _show_home():
     var artwork_ready = is_instance_valid(menu_art)
     _set_menu_visual_mode(artwork_ready)
     _clear_garage()
+    if is_instance_valid(page_title_label):
+        page_title_label.text = "DRIFT LEGENDS"
+    _refresh_profile()
     if not artwork_ready:
-        _section("WELCOME TO THE NIGHT SHIFT")
+        _set_menu_visual_mode(false)
+        _section("ГЛАВНОЕ МЕНЮ")
         var fallback_info = Label.new()
-        fallback_info.text = "Easy arcade drift handling.\\nTurn into a corner, tap SPACE to swing\\nthe rear, then steer through the slide."
+        fallback_info.text = "Ночной Токио ждёт. Выбери машину, настрой её и выходи на трассу."
+        fallback_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
         fallback_info.add_theme_font_size_override("font_size",14)
         fallback_info.add_theme_color_override("font_color",Color("#c1d2e5"))
         garage_list.add_child(fallback_info)
         var fallback_stats = Label.new()
-        fallback_stats.text = "\\nYOUR GARAGE\\n%d / %d CARS\\n\\nCASH\\n$ %s" % [owned.size(),CARS.size(),str(cash)]
-        fallback_stats.add_theme_font_size_override("font_size",17)
+        fallback_stats.text = "МАШИНЫ: %d / %d\nДЕНЬГИ: $ %s\nЗВЁЗДЫ: %d" % [owned.size(),CARS.size(),str(cash),stars]
+        fallback_stats.add_theme_font_size_override("font_size",15)
         fallback_stats.add_theme_color_override("font_color",Color("#eaf3ff"))
         garage_list.add_child(fallback_stats)
 
@@ -1143,40 +1370,41 @@ func _cycle_track():
 func _show_maps():
     _set_menu_visual_mode(false)
     _clear_garage()
-    _section("CHOOSE YOUR PLAYGROUND")
+    page_title_label.text = "ВЫБОР КАРТ"
+    _section("ВЫБЕРИ СВОЮ ТРАССУ")
     var intro = Label.new()
-    intro.text = "Pick a route. Both locations are ready to drive."
+    intro.text = "Все три маршрута доступны. Выбранная трасса сохранится в профиле."
     intro.add_theme_font_size_override("font_size",13)
     intro.add_theme_color_override("font_color",Color("#bdcde0"))
     intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     garage_list.add_child(intro)
 
     var tokyo_title = "✓  TOKYO NIGHT LOOP" if selected_track=="TOKYO NIGHT LOOP" else "TOKYO NIGHT LOOP"
-    _button(garage_list,tokyo_title,func(): _select_track("TOKYO NIGHT LOOP"),58)
+    _button(garage_list,tokyo_title,func(): _select_track("TOKYO NIGHT LOOP"),54)
     var tokyo_desc = Label.new()
-    tokyo_desc.text = "CITY / neon avenues / wide corners / beginner friendly"
+    tokyo_desc.text = "ГОРОД / неоновые улицы / широкие повороты"
     tokyo_desc.add_theme_font_size_override("font_size",12)
     tokyo_desc.add_theme_color_override("font_color",Color("#9eb2c9"))
     garage_list.add_child(tokyo_desc)
 
     var touge_title = "✓  AKINA TOUGE" if selected_track=="AKINA TOUGE" else "AKINA TOUGE"
-    _button(garage_list,touge_title,func(): _select_track("AKINA TOUGE"),58)
+    _button(garage_list,touge_title,func(): _select_track("AKINA TOUGE"),54)
     var touge_desc = Label.new()
-    touge_desc.text = "MOUNTAIN / hairpins / elevation / guardrails"
+    touge_desc.text = "ГОРЫ / серпантины / перепады высоты"
     touge_desc.add_theme_font_size_override("font_size",12)
     touge_desc.add_theme_color_override("font_color",Color("#9eb2c9"))
     garage_list.add_child(touge_desc)
 
     var industrial_title = "✓  DRIFT INDUSTRIAL" if selected_track=="DRIFT INDUSTRIAL" else "DRIFT INDUSTRIAL"
-    _button(garage_list,industrial_title,func(): _select_track("DRIFT INDUSTRIAL"),58)
+    _button(garage_list,industrial_title,func(): _select_track("DRIFT INDUSTRIAL"),54)
     var industrial_desc = Label.new()
-    industrial_desc.text = "INDUSTRIAL PORT / containers / warehouses / drift course"
+    industrial_desc.text = "ПРОМЗОНА / контейнеры / склады / площадка"
     industrial_desc.add_theme_font_size_override("font_size",12)
     industrial_desc.add_theme_color_override("font_color",Color("#9eb2c9"))
     garage_list.add_child(industrial_desc)
 
-    _section("SELECTED: "+selected_track)
-    _button(garage_list,"BACK TO MAIN MENU",_show_home,42)
+    _section("ВЫБРАНО: "+selected_track)
+    _button(garage_list,"НАЗАД В ГЛАВНОЕ МЕНЮ",_show_home,40)
 
 func _select_track(track_name: String):
     selected_track = track_name
@@ -1203,40 +1431,69 @@ func _section(text):
 func _show_cars():
     _set_menu_visual_mode(false)
     _clear_garage()
-    _section("YOUR CARS")
+    page_title_label.text = "ГАРАЖ"
+    _section("ТВОИ АВТОМОБИЛИ")
     for car in CARS:
         var line = car.name+"  •  "+car.rarity
         if selected_car == car.name:
-            line += "  ✓ SELECTED"
+            line += "  ✓ ВЫБРАНА"
         elif owned.has(car.name):
-            line += "  • OWNED"
+            line += "  • ЕСТЬ"
         else:
-            line += "  • $"+str(car.price)
-        _button(garage_list,line,func(): _buy_car(car.name),54)
-    _section("CASH: $"+str(cash)+"   |   OWNED: "+str(owned.size())+"/5")
-    _button(garage_list,"BACK",_show_home,38)
+            line += "  • $"+_format_currency(int(car.price))
+        _button(garage_list,line,func(): _buy_car(car.name),50)
+    _section("ДЕНЬГИ: $"+_format_currency(cash)+"   |   МАШИНЫ: "+str(owned.size())+"/5")
+    _button(garage_list,"НАЗАД",_show_home,38)
 
 func _show_upgrades():
     _set_menu_visual_mode(false)
     _clear_garage()
-    _section("PERFORMANCE UPGRADES")
+    page_title_label.text = "ТЮНИНГ"
+    _section("УЛУЧШЕНИЯ ХАРАКТЕРИСТИК")
     for key in ["ENGINE","TURBO","SUSPENSION","BRAKES"]:
         var level = int(upgrades[key])
         var price = int(UPGRADE_COST[key])*(level+1)
-        _button(garage_list,"%s   LV.%d / 5    —    $%d" % [key,level,price],
-            func(): _buy_upgrade(key),54)
-    _section("CASH: $"+str(cash))
-    _button(garage_list,"BACK",_show_home,38)
+        var upgrade_name = "ДВИГАТЕЛЬ" if key=="ENGINE" else ("ТУРБО" if key=="TURBO" else ("ПОДВЕСКА" if key=="SUSPENSION" else "ТОРМОЗА"))
+        _button(garage_list,"%s   УР. %d / 5    —    $%s" % [upgrade_name,level,_format_currency(price)],
+            func(): _buy_upgrade(key),50)
+    _section("ДЕНЬГИ: $"+_format_currency(cash))
+    _button(garage_list,"НАЗАД",_show_home,38)
 
 func _show_cases():
     _set_menu_visual_mode(false)
     _clear_garage()
-    _section("MYSTERY CAR CASE")
-    _button(garage_list,"OPEN CASE  —  $2,500",_open_case,56)
+    page_title_label.text = "КЕЙСЫ"
+    _section("ОБЫЧНЫЙ КЕЙС")
+    _button(garage_list,"ОТКРЫТЬ КЕЙС  —  $2,500",_open_case,50)
+    _section("ПРЕМИУМ КЕЙС")
+    _button(garage_list,"ОТКРЫТЬ ПРЕМИУМ  —  3 ★",_open_star_case,50)
     var odds = Label.new()
-    odds.text = "DROP CHANCES\n\nCOMMON       45%\nRARE               37%\nEPIC                 15%\nLEGENDARY     3%"
-    odds.add_theme_font_size_override("font_size",16)
+    odds.text = "Шансы обычного кейса:\nОбычная — 45%\nРедкая — 37%\nЭпическая — 15%\nЛегендарная — 3%\n\nПремиум кейс выдаёт одну из топовых машин."
+    odds.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    odds.add_theme_font_size_override("font_size",14)
+    odds.add_theme_color_override("font_color",Color("#c9bbdc"))
     garage_list.add_child(odds)
+    _button(garage_list,"НАЗАД",_show_home,38)
+
+func _open_star_case():
+    if stars < 3:
+        _toast("НУЖНО 3 ★ ДЛЯ ПРЕМИУМ КЕЙСА")
+        return
+    stars -= 3
+    var prize = "Skyline R34" if rng.randi_range(1,100) <= 55 else "RX-7 Spirit"
+    if owned.has(prize):
+        var refund = int(_car_data(prize).price*0.30)+750
+        cash += refund
+        _toast("ДУБЛЬ: "+prize+"  +$"+str(refund))
+    else:
+        owned.append(prize)
+        selected_car = prize
+        _spawn_car()
+        _toast("ЛЕГЕНДАРНАЯ МАШИНА: "+prize+"!")
+    _save_game()
+    _refresh_profile()
+    _refresh_hud()
+    _show_cases()
 
 func _buy_car(car_name):
     var data = _car_data(car_name)
@@ -1336,18 +1593,62 @@ func _refresh_menu_labels():
     if is_instance_valid(car_caption_label):
         car_caption_label.text = "YOUR MACHINE  /  %s" % selected_car.to_upper()
     if is_instance_valid(location_label):
-        location_label.text = "TOKYO  /  MIDNIGHT DISTRICT" if selected_track=="TOKYO NIGHT LOOP" else "AKINA  /  MOUNTAIN PASS"
+        location_label.text = "TOKYO  /  MIDNIGHT DISTRICT" if selected_track=="TOKYO NIGHT LOOP" else ("INDUSTRIAL  /  PORT DISTRICT" if selected_track=="DRIFT INDUSTRIAL" else "AKINA  /  MOUNTAIN PASS")
     if is_instance_valid(route_label):
         route_label.text = selected_track
+    _refresh_profile()
+
+func _xp_to_next_level() -> int:
+    return 100 + (player_level-1)*60
+
+func _add_player_xp(amount: int):
+    if amount <= 0:
+        return
+    player_xp += amount
+    var levels_gained = 0
+    while player_xp >= _xp_to_next_level():
+        player_xp -= _xp_to_next_level()
+        player_level += 1
+        stars += 2
+        cash += 500
+        levels_gained += 1
+    if levels_gained > 0:
+        _toast("УРОВЕНЬ %d!  +%d ★  +$%d" % [player_level,levels_gained*2,levels_gained*500])
+        _save_game()
+    _refresh_profile()
+
+func _refresh_profile():
+    if is_instance_valid(player_name_label):
+        player_name_label.text = "PLAYER"
+    if is_instance_valid(profile_level_label):
+        profile_level_label.text = "УРОВЕНЬ %d" % player_level
+    if is_instance_valid(profile_xp_bar):
+        profile_xp_bar.max_value = _xp_to_next_level()
+        profile_xp_bar.value = player_xp
+    if is_instance_valid(profile_xp_label):
+        profile_xp_label.text = "ОПЫТ  %d / %d XP" % [player_xp,_xp_to_next_level()]
+    if is_instance_valid(menu_cash_label):
+        menu_cash_label.text = "$ "+_format_currency(cash)
+    if is_instance_valid(menu_stars_label):
+        menu_stars_label.text = "★ "+str(stars)
+
+func _format_currency(value: int) -> String:
+    var raw = str(max(0,value))
+    var formatted = ""
+    while raw.length() > 3:
+        formatted = " "+raw.substr(raw.length()-3,3)+formatted
+        raw = raw.substr(0,raw.length()-3)
+    return raw+formatted
 
 func _refresh_hud():
     if not is_instance_valid(cash_label):
         return
-    cash_label.text = "$ "+str(cash)
+    cash_label.text = "$ "+_format_currency(cash)
     speed_label.text = "%03d KM/H" % int(speed)
     score_label.text = "DRIFT  %d   •   BEST %d" % [lifetime_score,best_score]
     if is_instance_valid(nitro_label):
         nitro_label.text = "NITRO  %d%%  [SHIFT]" % int(nitro)
+    _refresh_profile()
 
 func _toast(text):
     toast_label.text = text
@@ -1355,13 +1656,14 @@ func _toast(text):
 
 func _input(event):
     if event is InputEventKey and event.pressed and not event.echo:
-        if event.keycode == KEY_TAB:
+        if event.keycode == KEY_TAB and not menu_active:
             _toggle_garage()
         elif event.keycode == KEY_C and not menu_active:
             camera_far = not camera_far
         elif event.keycode == KEY_ESCAPE:
             if menu_active:
-                _start_game()
+                if is_instance_valid(menu_content_panel) and menu_content_panel.visible:
+                    _show_home()
             else:
                 _toggle_garage()
 
@@ -1375,7 +1677,8 @@ func _process(delta):
         _update_camera(delta)
 
 func _save_game():
-    var data = {"cash":cash,"owned":owned,"selected":selected_car,"upgrades":upgrades,
+    var data = {"cash":cash,"stars":stars,"level":player_level,"xp":player_xp,
+        "daily_reward_date":daily_reward_date,"owned":owned,"selected":selected_car,"upgrades":upgrades,
         "best":best_score,"total":lifetime_score,"track":selected_track}
     var file = FileAccess.open(SAVE_PATH,FileAccess.WRITE)
     if file:
@@ -1391,6 +1694,10 @@ func _load_save():
     if typeof(data) != TYPE_DICTIONARY:
         return
     cash = int(data.get("cash",cash))
+    stars = int(data.get("stars",stars))
+    player_level = int(data.get("level",player_level))
+    player_xp = int(data.get("xp",player_xp))
+    daily_reward_date = str(data.get("daily_reward_date",daily_reward_date))
     owned = data.get("owned",owned)
     selected_car = str(data.get("selected",selected_car))
     selected_track = str(data.get("track",selected_track))
