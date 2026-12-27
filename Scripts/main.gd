@@ -37,6 +37,21 @@ var toast_label
 var toast_time = 0.0
 var smoke_clock = 0.0
 var rng = RandomNumberGenerator.new()
+var menu_active = true
+var selected_track = "TOKYO NIGHT LOOP"
+var menu_root
+var menu_content
+var hud_root
+var route_label
+var wheel_rays = []
+var car_visual
+var drift_paid = 0.0
+const WHEEL_RADIUS = 0.48
+const SUSPENSION_REST = 0.20
+const SUSPENSION_TRAVEL = 0.24
+const SUSPENSION_SPRING = 30000.0
+const SUSPENSION_DAMPING = 3800.0
+const TIRE_GRIP = 1.55
 
 func _ready():
     rng.randomize()
@@ -69,71 +84,270 @@ func _build_world():
     var environment = Environment.new()
     environment.background_mode = Environment.BG_SKY
     environment.sky = Sky.new()
-    environment.sky.sky_material = ProceduralSkyMaterial.new()
+    var sky_material = ProceduralSkyMaterial.new()
+    sky_material.sky_top_color = Color("#071020")
+    sky_material.sky_horizon_color = Color("#293348")
+    sky_material.ground_bottom_color = Color("#090d16")
+    sky_material.ground_horizon_color = Color("#293348")
+    environment.sky.sky_material = sky_material
     environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-    environment.ambient_light_color = Color("#899ab8")
-    environment.ambient_light_energy = 0.7
+    environment.ambient_light_color = Color("#65718b")
+    environment.ambient_light_energy = 0.42
     environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
     world_env.environment = environment
     add_child(world_env)
 
-    var sun = DirectionalLight3D.new()
-    sun.rotation_degrees = Vector3(-48, -28, 0)
-    sun.light_energy = 1.3
-    sun.shadow_enabled = true
-    add_child(sun)
+    var moonlight = DirectionalLight3D.new()
+    moonlight.rotation_degrees = Vector3(-32, -25, 0)
+    moonlight.light_energy = 0.34
+    moonlight.light_color = Color("#9bbaff")
+    moonlight.shadow_enabled = true
+    add_child(moonlight)
 
-    _box(self, "CityGround", Vector3(700,1,700), Vector3(0,-0.8,0), "#28303a")
-    _box(self, "DriftArena", Vector3(190,0.12,150), Vector3(0,-0.22,0), "#171b22")
-    _box(self, "NorthRoad", Vector3(390,0.12,28), Vector3(0,-0.2,-125), "#171b22")
-    _box(self, "SouthRoad", Vector3(390,0.12,28), Vector3(0,-0.2,125), "#171b22")
-    _box(self, "EastRoad", Vector3(28,0.12,280), Vector3(180,-0.2,0), "#171b22")
-    _box(self, "WestRoad", Vector3(28,0.12,280), Vector3(-180,-0.2,0), "#171b22")
-
-    for x in range(-180,181,24):
-        _box(self, "RoadMark", Vector3(9,0.04,0.35), Vector3(x,-0.12,-125), "#f4d36a")
-        _box(self, "RoadMark", Vector3(9,0.04,0.35), Vector3(x,-0.12,125), "#f4d36a")
-    for z in range(-120,121,24):
-        _box(self, "RoadMark", Vector3(0.35,0.04,9), Vector3(180,-0.12,z), "#f4d36a")
-        _box(self, "RoadMark", Vector3(0.35,0.04,9), Vector3(-180,-0.12,z), "#f4d36a")
-
-    for i in range(24):
-        var angle = TAU * float(i) / 24.0
-        var barrier = _box(self, "SafetyBarrier", Vector3(14,2.4,1.2),
-            Vector3(cos(angle)*102,1.2,sin(angle)*78), "#ff643d", 0.25)
-        barrier.rotation.y = -angle
-
-    for i in range(34):
-        var bx = rng.randf_range(-310,310)
-        var bz = rng.randf_range(-310,310)
-        if abs(bx) < 225 and abs(bz) < 165:
-            continue
-        var h = rng.randf_range(14,48)
-        var w = rng.randf_range(15,30)
-        var shade = Color.from_hsv(rng.randf_range(0.56,0.68),0.25,rng.randf_range(0.17,0.32))
-        var building = _box(self, "CityBuilding", Vector3(w,h,w), Vector3(bx,h/2.0-0.25,bz), shade)
-        building.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-        for win in range(2):
-            var wx = bx + (float(win)-0.5)*w*0.35
-            _box(self, "WindowLight", Vector3(0.35,h*0.55,0.18), Vector3(wx,h*0.52,bz-w/2.0-0.12),
-                "#00d9ff" if i % 4 == 0 else "#60758a")
-
-    for px in [-92.0,92.0]:
-        for pz in [-70.0,70.0]:
-            _box(self, "FloodlightPole", Vector3(1,13,1), Vector3(px,6.5,pz), "#303b4b",0.6)
-            _box(self, "NeonLamp", Vector3(5,0.35,1), Vector3(px,13.1,pz), "#38dfff")
-            var lamp = OmniLight3D.new()
-            lamp.position = Vector3(px,12.5,pz)
-            lamp.light_color = Color("#38dfff")
-            lamp.omni_range = 30
-            lamp.light_energy = 1.4
-            add_child(lamp)
+    _static_box(self, "TokyoWorldFloor", Vector3(1800,1.0,1800), Vector3(260,-0.5,100), "#151b27", 0.08)
+    _build_tokyo_district()
+    _build_tokyo_loop()
+    _build_touge_pass()
+    _build_tokyo_landmarks()
 
     camera = Camera3D.new()
     camera.current = true
-    camera.fov = 72
+    camera.fov = 48
+    camera.near = 0.08
+    camera.far = 1800
     add_child(camera)
-    camera.global_position = Vector3(0,6,46)
+    camera.global_position = Vector3(6.5,3.0,-7.5)
+
+func _static_box(parent, node_name, size, position, color, metallic = 0.0):
+    var body = StaticBody3D.new()
+    body.name = node_name
+    body.position = position
+    parent.add_child(body)
+    var collision = CollisionShape3D.new()
+    var shape = BoxShape3D.new()
+    shape.size = size
+    collision.shape = shape
+    body.add_child(collision)
+    _box(body, node_name+"_Visual", size, Vector3.ZERO, color, metallic)
+    return body
+
+func _add_road_segment(a: Vector3, b: Vector3, width: float, with_rails: bool):
+    var delta = b-a
+    var length = delta.length()
+    if length < 0.2:
+        return
+    var forward = delta.normalized()
+    var right = forward.cross(Vector3.UP).normalized()
+    if right.length() < 0.1:
+        right = Vector3.RIGHT
+    var up = right.cross(forward).normalized()
+    var basis = Basis(right, up, -forward).orthonormalized()
+    var center = (a+b)*0.5 - up*0.15
+    var road = StaticBody3D.new()
+    road.name = "TougeRoadSegment" if with_rails else "TokyoRoadSegment"
+    road.transform = Transform3D(basis, center)
+    add_child(road)
+
+    var slab_size = Vector3(width,0.30,length+0.8)
+    var slab_shape = BoxShape3D.new()
+    slab_shape.size = slab_size
+    var slab_collision = CollisionShape3D.new()
+    slab_collision.shape = slab_shape
+    road.add_child(slab_collision)
+    var slab_mesh = BoxMesh.new()
+    slab_mesh.size = slab_size
+    var slab_visual = MeshInstance3D.new()
+    slab_visual.mesh = slab_mesh
+    slab_visual.material_override = _material("#171d27",0.16,0.32)
+    road.add_child(slab_visual)
+
+    if with_rails:
+        for side in [-1.0,1.0]:
+            var rail_pos = Vector3(side*(width*0.5+0.12),0.66,0)
+            var rail_size = Vector3(0.28,1.25,length+0.8)
+            var rail_shape = BoxShape3D.new()
+            rail_shape.size = rail_size
+            var rail_collision = CollisionShape3D.new()
+            rail_collision.shape = rail_shape
+            rail_collision.position = rail_pos
+            road.add_child(rail_collision)
+            var rail_mesh = BoxMesh.new()
+            rail_mesh.size = rail_size
+            var rail_visual = MeshInstance3D.new()
+            rail_visual.mesh = rail_mesh
+            rail_visual.position = rail_pos
+            rail_visual.material_override = _material("#e2e8ee" if int(abs(a.x+b.z))%2==0 else "#e85a43",0.58,0.3)
+            road.add_child(rail_visual)
+
+func _catmull_rom(p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3, t: float) -> Vector3:
+    var t2 = t*t
+    var t3 = t2*t
+    return 0.5*((2.0*p1)+(-p0+p2)*t+(2.0*p0-5.0*p1+4.0*p2-p3)*t2+(-p0+3.0*p1-3.0*p2+p3)*t3)
+
+func _build_route(points: Array, road_width: float, mountain: bool):
+    var samples: Array[Vector3] = []
+    for i in range(points.size()-1):
+        var p0: Vector3 = points[max(0,i-1)]
+        var p1: Vector3 = points[i]
+        var p2: Vector3 = points[i+1]
+        var p3: Vector3 = points[min(points.size()-1,i+2)]
+        for step in range(10):
+            samples.append(_catmull_rom(p0,p1,p2,p3,float(step)/10.0))
+    samples.append(points[points.size()-1])
+    for i in range(samples.size()-1):
+        _add_road_segment(samples[i],samples[i+1],road_width,mountain)
+    return samples
+
+func _build_tokyo_district():
+    var road_mat = _material("#161c27",0.12,0.3)
+    for z in range(-320,321,80):
+        var road_mesh = _box(self,"ShibuyaStreet",Vector3(760,0.09,24),Vector3(0,0.025,z),road_mat)
+        road_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    for x in range(-320,321,80):
+        var road_mesh = _box(self,"ShibuyaStreet",Vector3(24,0.09,760),Vector3(x,0.03,0),road_mat)
+        road_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+    var dash_mat = _material("#f3d16b",0.15,0.34)
+    for x in range(-320,321,26):
+        for z in [-320.0, -240.0, -160.0, -80.0, 0.0, 80.0, 160.0, 240.0, 320.0]:
+            _box(self,"LaneDash",Vector3(8,0.035,0.22),Vector3(x,0.09,z),dash_mat)
+
+    var building_count = 0
+    for ix in range(-4,4):
+        for iz in range(-4,4):
+            if abs(ix) <= 1 and abs(iz) <= 1:
+                continue
+            building_count += 1
+            var x = float(ix)*80.0+40.0
+            var z = float(iz)*80.0+40.0
+            var height = rng.randf_range(24.0,76.0)
+            var width = rng.randf_range(34.0,43.0)
+            var depth = rng.randf_range(34.0,43.0)
+            var tint = Color.from_hsv(rng.randf_range(0.58,0.69),0.34,rng.randf_range(0.13,0.25))
+            var building = _static_box(self,"TokyoBuilding",Vector3(width,height,depth),Vector3(x,height*0.5,z),tint,0.24)
+            var window_colors = ["#18c9ef","#ff4c9a","#ffd16a","#7a85ff"]
+            for floor_idx in range(max(2,int(height/8.0))):
+                for window_idx in range(3):
+                    var wx = -width*0.31+float(window_idx)*width*0.31
+                    var wy = -height*0.36+float(floor_idx)*7.0
+                    var win_color = window_colors[(building_count+floor_idx+window_idx)%window_colors.size()]
+                    _box(building,"NeonWindow",Vector3(2.4,2.8,0.14),Vector3(wx,wy,-depth*0.5-0.09),win_color)
+            if building_count%3==0:
+                _add_sign(building,"TOKYO",Vector3(0,height*0.18,-depth*0.5-0.22),Color("#00eaff"))
+            elif building_count%3==1:
+                _add_sign(building,"RAMEN",Vector3(0,height*0.18,-depth*0.5-0.22),Color("#ff557d"))
+
+    # Wide avenue and a wet-looking central crossing.
+    _box(self,"ShibuyaCrossing",Vector3(88,0.025,28),Vector3(0,0.085,0),_material("#202633",0.2,0.24))
+    for i in range(9):
+        _box(self,"CrosswalkStripe",Vector3(3.0,0.035,24),Vector3(-34+i*8.5,0.11,0),_material("#dbe2ed",0.04,0.52))
+    _add_sign(self,"SHIBUYA",Vector3(0,13,-13),Color("#ff3f9f"))
+    _add_sign(self,"DRIFT CLUB",Vector3(0,9,13),Color("#00eaff"))
+
+    # Street lamps in the downtown blocks.
+    for x in range(-280,281,80):
+        for z in [-200.0,0.0,200.0]:
+            _box(self,"StreetLampPost",Vector3(0.22,7.0,0.22),Vector3(x+13,3.5,z+13),"#283746",0.58)
+            var lamp_mesh = _box(self,"StreetLampGlow",Vector3(1.8,0.24,0.8),Vector3(x+13,7.1,z+13),"#ff53a9",0.15)
+            var lamp = OmniLight3D.new()
+            lamp.position = Vector3(x+13,6.8,z+13)
+            lamp.light_color = Color("#ff4f9a")
+            lamp.omni_range = 17
+            lamp.light_energy = 0.75
+            add_child(lamp)
+
+func _add_sign(parent: Node3D, text_value: String, local_pos: Vector3, glow: Color):
+    var board = _box(parent,"NeonSignBoard",Vector3(13.0,3.3,0.3),local_pos,"#101a2b",0.4)
+    board.material_override.emission_enabled = true
+    board.material_override.emission = glow*0.12
+    var sign = Label3D.new()
+    sign.text = text_value
+    sign.font_size = 46
+    sign.pixel_size = 0.012
+    sign.position = local_pos+Vector3(0,0,-0.19)
+    sign.modulate = glow
+    sign.outline_size = 7
+    parent.add_child(sign)
+
+func _build_tokyo_loop():
+    var city_route = [
+        Vector3(-150,0.09,160),Vector3(-150,0.09,80),Vector3(-95,0.09,35),
+        Vector3(-15,0.09,15),Vector3(85,0.09,20),Vector3(155,0.09,-35),
+        Vector3(150,0.09,-120),Vector3(85,0.09,-170),Vector3(-5,0.09,-160),
+        Vector3(-100,0.09,-115),Vector3(-175,0.09,-45),Vector3(-150,0.09,160)
+    ]
+    _build_route(city_route,18.0,false)
+    _add_sign(self,"TOKYO NIGHT LOOP",Vector3(-150,7,170),Color("#00eaff"))
+
+func _build_touge_pass():
+    var mountain_route = [
+        Vector3(420,0.10,300),Vector3(480,4,245),Vector3(550,10,185),
+        Vector3(565,17,105),Vector3(520,25,45),Vector3(445,31,15),
+        Vector3(400,39,-55),Vector3(450,46,-130),Vector3(540,54,-185),
+        Vector3(625,62,-145),Vector3(655,69,-55),Vector3(620,77,30),
+        Vector3(545,85,95),Vector3(470,92,145),Vector3(420,96,210)
+    ]
+    var samples = _build_route(mountain_route,14.0,true)
+
+    for i in range(46):
+        var x = rng.randf_range(340,850)
+        var z = rng.randf_range(-280,560)
+        var candidate = Vector3(x,0,z)
+        var near_road = false
+        for p in samples:
+            if Vector2(p.x,p.z).distance_to(Vector2(x,z)) < 22.0:
+                near_road = true
+                break
+        if near_road:
+            continue
+        _add_touge_tree(Vector3(x,rng.randf_range(0,10),z),rng.randf_range(0.75,1.55))
+    for i in range(8):
+        var side = -1.0 if i%2==0 else 1.0
+        var px = 415.0+side*25.0
+        var pz = 260.0-float(i)*46.0
+        _box(self,"TougeDirectionBoard",Vector3(2.0,3.0,0.22),Vector3(px,2,pz),"#e5e9f2",0.25)
+        _add_sign(self,"峠",Vector3(px,3.5,pz-0.15),Color("#ff674f"))
+
+func _add_touge_tree(position: Vector3, scale_value: float):
+    var trunk = MeshInstance3D.new()
+    var trunk_mesh = CylinderMesh.new()
+    trunk_mesh.top_radius = 0.16*scale_value
+    trunk_mesh.bottom_radius = 0.25*scale_value
+    trunk_mesh.height = 3.2*scale_value
+    trunk.mesh = trunk_mesh
+    trunk.position = position+Vector3(0,1.6*scale_value,0)
+    trunk.material_override = _material("#332b28")
+    add_child(trunk)
+    var crown = MeshInstance3D.new()
+    var crown_mesh = ConeMesh.new()
+    crown_mesh.bottom_radius = 1.25*scale_value
+    crown_mesh.height = 3.4*scale_value
+    crown.mesh = crown_mesh
+    crown.position = position+Vector3(0,4.0*scale_value,0)
+    crown.material_override = _material("#102e31",0.05,0.92)
+    add_child(crown)
+
+func _build_tokyo_landmarks():
+    # Tokyo tower-inspired orange lattice silhouette, built from original primitives.
+    var tower_x = 285.0
+    var tower_z = -250.0
+    _box(self,"TowerBase",Vector3(26,3,26),Vector3(tower_x,1.5,tower_z),"#242d3c",0.45)
+    for side in [-1.0,1.0]:
+        for other in [-1.0,1.0]:
+            var leg = _box(self,"TowerLeg",Vector3(1.7,105,1.7),Vector3(tower_x+side*10,53,tower_z+other*10),"#e76a43",0.45)
+            leg.rotation.z = side*other*0.12
+    for y in [28.0,58.0,88.0]:
+        _box(self,"TowerCrossBeam",Vector3(22,1.2,1.2),Vector3(tower_x,y,tower_z),"#e76a43",0.45)
+        _box(self,"TowerCrossBeam",Vector3(1.2,1.2,22),Vector3(tower_x,y,tower_z),"#e76a43",0.45)
+    _box(self,"TowerObservationDeck",Vector3(18,3.0,18),Vector3(tower_x,72,tower_z),"#f18a5c",0.35)
+    _add_sign(self,"TOKYO",Vector3(tower_x,94,tower_z-12),Color("#ff654f"))
+    var tower_light = OmniLight3D.new()
+    tower_light.position = Vector3(tower_x,90,tower_z)
+    tower_light.light_color = Color("#ff684b")
+    tower_light.omni_range = 65
+    tower_light.light_energy = 1.1
+    add_child(tower_light)
+
 
 func _car_data(car_name):
     for car in CARS:
