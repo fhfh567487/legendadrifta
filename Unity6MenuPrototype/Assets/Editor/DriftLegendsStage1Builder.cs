@@ -3,7 +3,6 @@ using System.IO;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
-using UnityEditor.Build;
 
 public static class DriftLegendsStage1Builder
 {
