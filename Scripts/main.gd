@@ -386,7 +386,9 @@ func _build_industrial_map():
     if file == null:
         push_warning("Industrial map data is missing")
         return
-    var data = JSON.parse_string(file.get_as_text())
+    var compressed_data = Marshalls.base64_to_raw(file.get_as_text().strip_edges())
+    var decoded_data = Compression.decompress(compressed_data, 10952, Compression.MODE_GZIP)
+    var data = JSON.parse_string(decoded_data.get_string_from_utf8())
     if typeof(data) != TYPE_DICTIONARY:
         push_warning("Industrial map data is invalid")
         return
