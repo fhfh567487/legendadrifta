@@ -1,0 +1,66 @@
+name: Build Blender Stage 2 Car Asset
+
+on:
+  push:
+    branches: [feature/unity6-menu-stage2-car]
+    paths:
+      - "Unity6MenuPrototype/blender/**"
+      - ".github/workflows/build-blender-car.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-car:
+    name: Generate coupe, FBX and preview render
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - name: Checkout project
+        uses: actions/checkout@v4
+
+      - name: Download Blender 4.5.16 LTS
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 \
+            --output "$RUNNER_TEMP/blender.tar.xz" \
+            "https://download.blender.org/release/Blender4.5/blender-4.5.16-linux-x64.tar.xz"
+          mkdir -p "$RUNNER_TEMP/blender"
+          tar -xf "$RUNNER_TEMP/blender.tar.xz" -C "$RUNNER_TEMP/blender" --strip-components=1
+          chmod +x "$RUNNER_TEMP/blender/blender"
+          "$RUNNER_TEMP/blender/blender" --version | head -3
+
+      - name: Build Blender scene, PBR maps, FBX and preview render
+        shell: bash
+        run: |
+          set -euo pipefail
+          "$RUNNER_TEMP/blender/blender" --background --factory-startup \
+            --python-exit-code 1 \
+            --python Unity6MenuPrototype/blender/build_car.py
+          test -s Unity6MenuPrototype/Assets/Models/Car/DriftLegends_Coupe.blend
+          test -s Unity6MenuPrototype/Assets/Models/Car/DriftLegends_Coupe.fbx
+          test -s Unity6MenuPrototype/blender/preview/DriftLegends_Coupe_Preview.png
+          test -s Unity6MenuPrototype/Assets/Models/Car/DriftLegends_Coupe_Report.json
+          ls -lh Unity6MenuPrototype/Assets/Models/Car/
+          ls -lh Unity6MenuPrototype/Assets/Textures/Car/
+          ls -lh Unity6MenuPrototype/blender/preview/
+
+      - name: Package generated car assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd Unity6MenuPrototype
+          zip -qr ../DRIFT-LEGENDS-STAGE2-CAR.zip \
+            Assets/Models/Car \
+            Assets/Textures/Car \
+            blender/preview
+
+      - name: Upload generated assets
+        uses: actions/upload-artifact@v4
+        with:
+          name: DRIFT-LEGENDS-STAGE2-CAR
+          path: DRIFT-LEGENDS-STAGE2-CAR.zip
+          if-no-files-found: error
+          retention-days: 30
