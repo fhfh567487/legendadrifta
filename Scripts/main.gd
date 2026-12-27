@@ -395,7 +395,7 @@ func _spawn_car():
     car_root.name = "PlayerDriftCar"
     car_root.mass = 1250.0
     car_root.linear_damp = 0.08
-    car_root.angular_damp = 1.65
+    car_root.angular_damp = 1.15
     car_root.continuous_cd = true
     car_root.can_sleep = false
     car_root.position = Vector3(0,0.06,0)
@@ -748,7 +748,7 @@ func _build_ui():
 
     var hud_card = PanelContainer.new()
     hud_card.position = Vector2(18,16)
-    hud_card.custom_minimum_size = Vector2(275,128)
+    hud_card.custom_minimum_size = Vector2(292,148)
     hud_card.add_theme_stylebox_override("panel",_style_panel(Color(0.025,0.04,0.075,0.9)))
     hud_root.add_child(hud_card)
     var hud_stack = VBoxContainer.new()
@@ -769,6 +769,11 @@ func _build_ui():
     score_label = Label.new()
     score_label.add_theme_color_override("font_color",Color("#ffc76b"))
     hud_stack.add_child(score_label)
+    var drift_hint = Label.new()
+    drift_hint.text = "EASY DRIFT  /  SPACE + A-D"
+    drift_hint.add_theme_font_size_override("font_size",11)
+    drift_hint.add_theme_color_override("font_color",Color("#93b9d1"))
+    hud_stack.add_child(drift_hint)
     nitro_label = Label.new()
     nitro_label.text = "NITRO  100%"
     nitro_label.add_theme_color_override("font_color",Color("#63ddff"))
@@ -1089,7 +1094,7 @@ func _start_game():
     car_root.angular_velocity = Vector3.ZERO
     car_root.sleeping = false
     car_root.freeze = false
-    _toast("TOKYO IS YOURS  —  W A S D / SPACE")
+    _toast("GO!  W/S = GAS  •  A/D = STEER  •  SPACE + TURN = DRIFT")
     _refresh_hud()
 
 func _refresh_menu_labels():
