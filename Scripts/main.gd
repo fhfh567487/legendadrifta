@@ -146,23 +146,24 @@ func _spawn_car():
         car_root.queue_free()
     car_root = Node3D.new()
     car_root.name = "PlayerCar"
-    car_root.position = Vector3(0,0.5,35)
+    car_root.position = Vector3(0,-0.11,35)
     add_child(car_root)
 
     var data = _car_data(selected_car)
-    var paint = data.color
-    _box(car_root,"Body",Vector3(2.15,0.72,4.3),Vector3(0,0.55,0),paint,0.72)
-    _box(car_root,"Hood",Vector3(2.0,0.16,1.25),Vector3(0,0.97,-1.38),paint,0.72)
-    _box(car_root,"Cabin",Vector3(1.65,0.75,1.85),Vector3(0,1.23,0.15),"#243747",0.45)
-    _box(car_root,"FrontBumper",Vector3(2.18,0.22,0.25),Vector3(0,0.3,-2.16),"#11151c",0.4)
-    _box(car_root,"RearBumper",Vector3(2.18,0.22,0.25),Vector3(0,0.3,2.16),"#11151c",0.4)
-    for side in [-1.0,1.0]:
-        for z in [-1.4,1.4]:
-            var wheel = _box(car_root,"Tire",Vector3(0.42,0.88,0.88),Vector3(side*1.12,0.25,z),"#090b0f")
-            wheel.rotation.z = PI/2
-        _box(car_root,"Headlight",Vector3(0.55,0.18,0.08),Vector3(side*0.67,0.68,-2.18),"#c8f5ff")
-        _box(car_root,"TailLight",Vector3(0.55,0.18,0.08),Vector3(side*0.67,0.68,2.18),"#ff334f")
-    _box(car_root,"Spoiler",Vector3(2.25,0.12,0.35),Vector3(0,1.05,1.8),"#11151c",0.4)
+    var visual_resource = load("res://Assets/Cars/HachiRoku.glb") as PackedScene
+    if visual_resource != null:
+        var visual = visual_resource.instantiate()
+        visual.name = "DetailedHachiRoku"
+        car_root.add_child(visual)
+        var paint_mesh = visual.find_child("Paint", true, false)
+        if paint_mesh is MeshInstance3D:
+            paint_mesh.material_override = _material(data.color, 0.72, 0.24)
+        else:
+            push_warning("Paint mesh was not found in HachiRoku.glb; using imported default paint.")
+    else:
+        push_error("Could not load Assets/Cars/HachiRoku.glb. Check the car model generator.")
+        _box(car_root,"EmergencyBody",Vector3(2.15,0.72,4.3),Vector3(0,0.55,0),data.color,0.72)
+
     yaw = PI
     car_root.rotation.y = yaw
     velocity = Vector3.ZERO
@@ -196,7 +197,7 @@ func _physics_process(delta):
     yaw -= steer*turn_strength*(1.25 if handbrake else 0.82)*delta*sign(forward_speed if abs(forward_speed)>0.1 else 1.0)
     car_root.rotation.y = yaw
     car_root.position += velocity*delta
-    car_root.position.y = 0.5 + sin(Time.get_ticks_msec()*0.008)*0.025*min(abs(forward_speed)/20.0,1.0)
+    car_root.position.y = -0.11 + sin(Time.get_ticks_msec()*0.008)*0.025*min(abs(forward_speed)/20.0,1.0)
     speed = abs(forward_speed)*3.6
 
     var drifting = abs(side_speed)>3.0 and abs(forward_speed)>8.0 and (handbrake or abs(steer)>0.35)
