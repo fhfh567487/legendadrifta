@@ -1,7 +1,6 @@
 {
   "dependencies": {
     "com.unity.render-pipelines.high-definition": "17.0.4",
-    "com.unity.textmeshpro": "3.2.0",
     "com.unity.ugui": "2.0.0"
   }
 }
