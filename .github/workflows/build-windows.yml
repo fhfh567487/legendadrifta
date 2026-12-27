@@ -41,12 +41,14 @@ jobs:
           Godot_v4.3-stable_linux.x86_64 --headless --editor --path . --quit
           Godot_v4.3-stable_linux.x86_64 --headless --path . --export-release "Windows Desktop" build/DRIFT_LEGENDS.exe
           test -s build/DRIFT_LEGENDS.exe
-          ls -lh build/DRIFT_LEGENDS.exe
+          echo "Exported Windows package:"
+          ls -lah build/
+          # Keep the complete export directory so that a sidecar .pck is never lost.
 
       - name: Upload Windows build
         uses: actions/upload-artifact@v4
         with:
           name: DRIFT-LEGENDS-WINDOWS
-          path: build/DRIFT_LEGENDS.exe
+          path: build/
           if-no-files-found: error
           retention-days: 30
