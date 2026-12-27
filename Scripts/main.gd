@@ -43,6 +43,8 @@ var menu_root
 var menu_content
 var hud_root
 var route_label
+var location_label
+var car_caption_label
 var nitro_label
 var nitro = 100.0
 var wheel_rays = []
@@ -442,6 +444,11 @@ func _spawn_car():
             car_root.add_child(ray)
             wheel_rays.append({"ray":ray,"front":front_wheel,"side":x})
 
+    car_root.freeze = menu_active
+    car_root.sleeping = false
+    velocity = Vector3.ZERO
+    yaw = PI
+
 func _create_wheel_assembly(parent: Node3D, x: float, z: float, front: bool) -> Dictionary:
     var steer_root = Node3D.new()
     steer_root.name = "SteeredFrontWheel" if front else "RearWheel"
@@ -533,7 +540,7 @@ func _physics_process(delta):
     var side_speed_body = car_root.linear_velocity.dot(car_right)
     var current_speed = car_root.linear_velocity.length()
     var speed_factor = clamp(current_speed/13.0,0.18,1.0)
-    var steering_angle = steer_input*0.55*lerp(0.75,1.0,speed_factor)
+    var steering_angle = steer_input*0.72*lerp(1.0,0.68,speed_factor)
     var data = _car_data(selected_car)
     var engine_force = 4300.0*(1.0+int(upgrades.ENGINE)*0.12+int(upgrades.TURBO)*0.16)*float(data.power)
     for wheel_visual in wheel_visuals:
@@ -574,11 +581,13 @@ func _physics_process(delta):
         var longitudinal_speed = point_velocity.dot(wheel_forward)
         var lateral_speed = point_velocity.dot(wheel_right)
 
+        var drift_assist = handbrake or (abs(steer_input)>0.12 and abs(longitudinal_speed)>6.0 and throttle>0.0)
         var mu = TIRE_GRIP*(1.10+int(upgrades.SUSPENSION)*0.035)
-        if handbrake and not wheel_data.front:
-            mu *= 0.38
+        if not wheel_data.front and drift_assist:
+            mu *= 0.24 if handbrake else 0.48
         var max_tire_force = spring_force*mu
-        var lateral_force = clamp(-lateral_speed*2600.0,-max_tire_force,max_tire_force)
+        var lateral_response = 2100.0 if wheel_data.front else (650.0 if drift_assist else 1550.0)
+        var lateral_force = clamp(-lateral_speed*lateral_response,-max_tire_force,max_tire_force)
 
         var longitudinal_force = 0.0
         if wheel_data.front:
@@ -592,7 +601,7 @@ func _physics_process(delta):
             else:
                 longitudinal_force = throttle*engine_force*0.48
             if handbrake:
-                longitudinal_force -= sign(longitudinal_speed)*(7200.0+int(upgrades.BRAKES)*350.0)
+                longitudinal_force -= sign(longitudinal_speed)*(4300.0+int(upgrades.BRAKES)*250.0)
 
         longitudinal_force = clamp(longitudinal_force,-max_tire_force,max_tire_force)
         var total_force = normal*spring_force + wheel_right*lateral_force + wheel_forward*longitudinal_force
@@ -602,13 +611,18 @@ func _physics_process(delta):
             average_rear_slip += abs(lateral_speed)/max(abs(longitudinal_speed),1.0)
             rear_count += 1
 
-    # Downforce and speed-sensitive yaw/roll damping keep the chassis planted without removing drift.
-    car_root.apply_central_force(-Vector3.UP*current_speed*current_speed*1.8)
-    car_root.apply_torque(Vector3(-car_root.angular_velocity.x*950.0,-car_root.angular_velocity.y*80.0,-car_root.angular_velocity.z*1250.0))
+    # Friendly arcade yaw assist: steering + handbrake gently help the rear rotate.
+    if current_speed > 3.0 and abs(steer_input) > 0.01:
+        var yaw_assist = current_speed*(185.0 if handbrake else 105.0)
+        car_root.apply_torque(Vector3.UP*(-steer_input*yaw_assist))
+
+    # Mild downforce and body damping keep the car readable without killing slides.
+    car_root.apply_central_force(-Vector3.UP*current_speed*current_speed*1.1)
+    car_root.apply_torque(Vector3(-car_root.angular_velocity.x*850.0,-car_root.angular_velocity.y*38.0,-car_root.angular_velocity.z*1150.0))
     speed = current_speed*3.6
 
     var rear_slip = average_rear_slip/max(rear_count,1)
-    var drifting = current_speed>7.5 and rear_slip>0.16 and (handbrake or abs(steer_input)>0.25)
+    var drifting = current_speed>5.0 and rear_slip>0.10 and (handbrake or abs(steer_input)>0.16)
     if drifting:
         _emit_smoke(delta)
         var points = (current_speed*0.55+rear_slip*18.0)*delta
@@ -700,6 +714,13 @@ func _style_panel(color):
     style.content_margin_right = 12
     style.content_margin_top = 10
     style.content_margin_bottom = 10
+    style.border_width_left = 1
+    style.border_width_right = 1
+    style.border_width_top = 1
+    style.border_width_bottom = 1
+    style.border_color = Color(0.18,0.68,0.82,0.28)
+    style.shadow_color = Color(0.0,0.0,0.0,0.28)
+    style.shadow_size = 7
     return style
 
 func _button(parent, text, callback, height = 42):
@@ -785,8 +806,8 @@ func _build_ui():
 
     var left_panel = PanelContainer.new()
     left_panel.position = Vector2(24,22)
-    left_panel.size = Vector2(345,676)
-    left_panel.add_theme_stylebox_override("panel",_style_panel(Color(0.018,0.03,0.055,0.94)))
+    left_panel.size = Vector2(370,676)
+    left_panel.add_theme_stylebox_override("panel",_style_panel(Color(0.018,0.03,0.055,0.96)))
     menu_root.add_child(left_panel)
 
     var outer = VBoxContainer.new()
@@ -794,8 +815,8 @@ func _build_ui():
     left_panel.add_child(outer)
 
     var brand = Label.new()
-    brand.text = "DRIFT"
-    brand.add_theme_font_size_override("font_size",43)
+    brand.text = "DRIFT  LEGENDS"
+    brand.add_theme_font_size_override("font_size",31)
     brand.add_theme_color_override("font_color",Color("#f5f8ff"))
     outer.add_child(brand)
     var subtitle = Label.new()
@@ -809,7 +830,8 @@ func _build_ui():
     divider.color = Color("#00cbe9")
     outer.add_child(divider)
 
-    _button(outer,"▶   START DRIVING",_start_game,52)
+    _button(outer,"▶   START DRIVING",_start_game,50)
+    _button(outer,"▦   SELECT MAP",_show_maps,42)
     var tabs = HBoxContainer.new()
     outer.add_child(tabs)
     _button(tabs,"GARAGE",_show_cars,40)
@@ -840,7 +862,7 @@ func _build_ui():
     route_label.add_theme_font_size_override("font_size",16)
     route_label.add_theme_color_override("font_color",Color("#ffffff"))
     route_inner.add_child(route_label)
-    _button(route_inner,"CHANGE ROUTE  ↻",_cycle_track,36)
+    _button(route_inner,"OPEN MAP SELECT",_show_maps,36)
 
     var right_title = Label.new()
     right_title.text = "TOKYO  /  MIDNIGHT DISTRICT"
@@ -854,18 +876,20 @@ func _build_ui():
     right_title.add_theme_constant_override("shadow_offset_x",1)
     right_title.add_theme_constant_override("shadow_offset_y",2)
     menu_root.add_child(right_title)
+    location_label = right_title
 
-    var car_caption = Label.new()
-    car_caption.text = "YOUR MACHINE  /  %s" % selected_car.to_upper()
-    car_caption.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-    car_caption.position = Vector2(-445,-64)
-    car_caption.size = Vector2(420,34)
-    car_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-    car_caption.add_theme_font_size_override("font_size",16)
-    car_caption.add_theme_color_override("font_color",Color("#00dfff"))
-    menu_root.add_child(car_caption)
+    car_caption_label = Label.new()
+    car_caption_label.text = "YOUR MACHINE  /  %s" % selected_car.to_upper()
+    car_caption_label.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+    car_caption_label.position = Vector2(-445,-64)
+    car_caption_label.size = Vector2(420,34)
+    car_caption_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+    car_caption_label.add_theme_font_size_override("font_size",16)
+    car_caption_label.add_theme_color_override("font_color",Color("#00dfff"))
+    menu_root.add_child(car_caption_label)
 
     _show_home()
+    _refresh_menu_labels()
     menu_active = true
     menu_root.visible = true
     hud_root.visible = false
@@ -886,10 +910,47 @@ func _show_home():
     garage_list.add_child(stats)
 
 func _cycle_track():
-    selected_track = "AKINA TOUGE" if selected_track == "TOKYO NIGHT LOOP" else "TOKYO NIGHT LOOP"
+    _show_maps()
+
+func _show_maps():
+    _clear_garage()
+    _section("CHOOSE YOUR PLAYGROUND")
+    var intro = Label.new()
+    intro.text = "Pick a route. Both locations are ready to drive."
+    intro.add_theme_font_size_override("font_size",13)
+    intro.add_theme_color_override("font_color",Color("#bdcde0"))
+    intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    garage_list.add_child(intro)
+
+    var tokyo_title = "✓  TOKYO NIGHT LOOP" if selected_track=="TOKYO NIGHT LOOP" else "TOKYO NIGHT LOOP"
+    _button(garage_list,tokyo_title,func(): _select_track("TOKYO NIGHT LOOP"),58)
+    var tokyo_desc = Label.new()
+    tokyo_desc.text = "CITY / neon avenues / wide corners / beginner friendly"
+    tokyo_desc.add_theme_font_size_override("font_size",12)
+    tokyo_desc.add_theme_color_override("font_color",Color("#9eb2c9"))
+    garage_list.add_child(tokyo_desc)
+
+    var touge_title = "✓  AKINA TOUGE" if selected_track=="AKINA TOUGE" else "AKINA TOUGE"
+    _button(garage_list,touge_title,func(): _select_track("AKINA TOUGE"),58)
+    var touge_desc = Label.new()
+    touge_desc.text = "MOUNTAIN / hairpins / elevation / guardrails"
+    touge_desc.add_theme_font_size_override("font_size",12)
+    touge_desc.add_theme_color_override("font_color",Color("#9eb2c9"))
+    garage_list.add_child(touge_desc)
+
+    _section("SELECTED: "+selected_track)
+    _button(garage_list,"BACK TO MAIN MENU",_show_home,42)
+
+func _select_track(track_name: String):
+    selected_track = track_name
     if is_instance_valid(route_label):
         route_label.text = selected_track
-    _toast("ROUTE: "+selected_track)
+    if is_instance_valid(location_label):
+        location_label.text = "TOKYO  /  MIDNIGHT DISTRICT" if selected_track=="TOKYO NIGHT LOOP" else "AKINA  /  MOUNTAIN PASS"
+    _show_maps()
+    _save_game()
+    _toast("MAP SELECTED: "+selected_track)
+
 
 func _clear_garage():
     for child in garage_list.get_children():
@@ -915,6 +976,7 @@ func _show_cars():
             line += "  • $"+str(car.price)
         _button(garage_list,line,func(): _buy_car(car.name),54)
     _section("CASH: $"+str(cash)+"   |   OWNED: "+str(owned.size())+"/5")
+    _button(garage_list,"BACK",_show_home,38)
 
 func _show_upgrades():
     _clear_garage()
@@ -951,6 +1013,7 @@ func _buy_car(car_name):
         _toast("NOT ENOUGH CASH")
     _save_game()
     _refresh_hud()
+    _refresh_menu_labels()
     _show_cars()
 
 func _buy_upgrade(key):
@@ -996,6 +1059,7 @@ func _open_case():
         _toast("UNLOCKED: "+prize+"!")
     _save_game()
     _refresh_hud()
+    _refresh_menu_labels()
     _show_cases()
 
 func _toggle_garage():
@@ -1026,6 +1090,14 @@ func _start_game():
     car_root.freeze = false
     _toast("TOKYO IS YOURS  —  W A S D / SPACE")
     _refresh_hud()
+
+func _refresh_menu_labels():
+    if is_instance_valid(car_caption_label):
+        car_caption_label.text = "YOUR MACHINE  /  %s" % selected_car.to_upper()
+    if is_instance_valid(location_label):
+        location_label.text = "TOKYO  /  MIDNIGHT DISTRICT" if selected_track=="TOKYO NIGHT LOOP" else "AKINA  /  MOUNTAIN PASS"
+    if is_instance_valid(route_label):
+        route_label.text = selected_track
 
 func _refresh_hud():
     if not is_instance_valid(cash_label):
@@ -1063,7 +1135,7 @@ func _process(delta):
 
 func _save_game():
     var data = {"cash":cash,"owned":owned,"selected":selected_car,"upgrades":upgrades,
-        "best":best_score,"total":lifetime_score}
+        "best":best_score,"total":lifetime_score,"track":selected_track}
     var file = FileAccess.open(SAVE_PATH,FileAccess.WRITE)
     if file:
         file.store_string(JSON.stringify(data))
@@ -1080,6 +1152,7 @@ func _load_save():
     cash = int(data.get("cash",cash))
     owned = data.get("owned",owned)
     selected_car = str(data.get("selected",selected_car))
+    selected_track = str(data.get("track",selected_track))
     upgrades = data.get("upgrades",upgrades)
     best_score = int(data.get("best",0))
     lifetime_score = int(data.get("total",0))
