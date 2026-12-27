@@ -48,7 +48,7 @@ func _ready():
 
 func _material(hex_color, metallic = 0.0, roughness = 0.8):
     var material = StandardMaterial3D.new()
-    material.albedo_color = Color(hex_color)
+    material.albedo_color = hex_color if typeof(hex_color) == TYPE_COLOR else Color(hex_color)
     material.metallic = metallic
     material.roughness = roughness
     return material
@@ -468,18 +468,20 @@ func _toast(text):
     toast_label.text = text
     toast_time = 2.5
 
+func _input(event):
+    if event is InputEventKey and event.pressed and not event.echo:
+        if event.keycode == KEY_TAB:
+            _toggle_garage()
+        elif event.keycode == KEY_C:
+            camera_far = not camera_far
+        elif event.keycode == KEY_ESCAPE and garage.visible:
+            garage.visible = false
+
 func _process(delta):
     if toast_time > 0.0:
         toast_time -= delta
         if toast_time <= 0.0:
             toast_label.text = ""
-    if Input.is_key_pressed(KEY_TAB) and not garage.visible:
-        _toggle_garage()
-    if Input.is_key_pressed(KEY_C):
-        camera_far = false if camera_far else true
-    if Input.is_key_pressed(KEY_ESCAPE):
-        if garage.visible:
-            garage.visible = false
 
 func _save_game():
     var data = {"cash":cash,"owned":owned,"selected":selected_car,"upgrades":upgrades,
