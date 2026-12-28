@@ -1,6 +1,9 @@
 #if UNITY_EDITOR
+using System;
+using System.IO;
 using System.Collections.Generic;
 using UnityEditor;
+using UnityEditor.Build.Reporting;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -47,6 +50,76 @@ public static class DriftLegendsStage7Builder
             "Создана финальная сцена Stage7_FinalTokyoMenu.\n\n" + report +
             "\n\nОткрой сцену и нажми Play для проверки в редакторе.",
             "Готово");
+    }
+
+    /// <summary>
+    /// Headless CI entry point. Regenerates the final scene and exports a Windows player.
+    /// </summary>
+    public static void BuildAndExport()
+    {
+        try
+        {
+            if (!System.IO.Directory.Exists(Folder))
+                System.IO.Directory.CreateDirectory(Folder);
+
+            var scene = EditorSceneManager.NewScene(
+                NewSceneSetup.EmptyScene, NewSceneMode.Single);
+
+            var root = new GameObject("DRIFT LEGENDS — final Tokyo menu");
+            root.AddComponent<ProceduralTokyoEnvironment>();
+            root.AddComponent<TokyoCinematicLighting>();
+            root.AddComponent<DriftLegendsMenu>().BuildNow();
+            root.AddComponent<DriftLegendsGameData>();
+            root.AddComponent<DriftLegendsPerformanceSettings>();
+            root.AddComponent<DriftLegendsResponsiveLayout>();
+            root.AddComponent<DriftLegendsStage6Menu>();
+            root.AddComponent<DriftLegendsMenuPolish>();
+
+            EditorSceneManager.MarkSceneDirty(scene);
+            if (!EditorSceneManager.SaveScene(scene, ScenePath))
+                throw new Exception("Could not save generated final scene: " + ScenePath);
+
+            Directory.CreateDirectory("BuildOutput");
+
+            // Windows Mono players can be cross-compiled by the Linux GameCI editor.
+            PlayerSettings.SetScriptingBackend(
+                BuildTargetGroup.Standalone, ScriptingImplementation.Mono);
+
+            var options = new BuildPlayerOptions
+            {
+                scenes = new[] { ScenePath },
+                locationPathName = Path.GetFullPath(
+                    "BuildOutput/DRIFT LEGENDS.exe"),
+                target = BuildTarget.StandaloneWindows64,
+                options = BuildOptions.None
+            };
+
+            BuildReport report = BuildPipeline.BuildPlayer(options);
+            if (report.summary.result != BuildResult.Succeeded)
+            {
+                Debug.LogError("DRIFT LEGENDS Windows build failed: " +
+                    report.summary.result + ", errors: " + report.summary.totalErrors);
+                EditorApplication.Exit(1);
+                return;
+            }
+
+            File.WriteAllText(
+                Path.Combine("BuildOutput", "BUILD_INFO.txt"),
+                "DRIFT LEGENDS — Unity 6 Windows build\n" +
+                "Unity version: " + Application.unityVersion + "\n" +
+                "Build result: " + report.summary.result + "\n" +
+                "Warnings: " + report.summary.totalWarnings + "\n" +
+                "Errors: " + report.summary.totalErrors + "\n");
+
+            Debug.Log("DRIFT LEGENDS Windows build completed: " +
+                report.summary.totalSize + " bytes");
+            EditorApplication.Exit(0);
+        }
+        catch (Exception exception)
+        {
+            Debug.LogException(exception);
+            EditorApplication.Exit(1);
+        }
     }
 
     [MenuItem("Drift Legends/Проверить активную сцену")]
