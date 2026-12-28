@@ -65,17 +65,17 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test -s "BuildOutput/DRIFT LEGENDS.exe"
-          test -d "BuildOutput/DRIFT LEGENDS_Data"
+          test -s "Unity6MenuPrototype/BuildOutput/DRIFT LEGENDS.exe"
+          test -d "Unity6MenuPrototype/BuildOutput/DRIFT LEGENDS_Data"
           echo "Windows player generated:"
-          ls -lah BuildOutput
+          ls -lah Unity6MenuPrototype/BuildOutput
           echo "Build size:"
-          du -sh BuildOutput
+          du -sh Unity6MenuPrototype/BuildOutput
 
       - name: Upload Windows game
         uses: actions/upload-artifact@v4
         with:
           name: DRIFT-LEGENDS-UNITY-WINDOWS-x64
-          path: BuildOutput/
+          path: Unity6MenuPrototype/BuildOutput/
           if-no-files-found: error
           retention-days: 30
