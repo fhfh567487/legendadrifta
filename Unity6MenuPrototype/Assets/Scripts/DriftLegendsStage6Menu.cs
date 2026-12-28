@@ -93,6 +93,7 @@ public sealed class DriftLegendsStage6Menu : MonoBehaviour
     private TextMeshProUGUI walletText;
     private TextMeshProUGUI infoText;
     private int screenIndex;
+    private int rowIndex;
 
     private void Start()
     {
@@ -170,6 +171,7 @@ public sealed class DriftLegendsStage6Menu : MonoBehaviour
     {
         if (overlay == null) return;
         screenIndex++;
+        rowIndex = 0;
         titleText.text = title;
         infoText.text = info;
         RefreshHeader();
@@ -191,9 +193,18 @@ public sealed class DriftLegendsStage6Menu : MonoBehaviour
 
     private void AddRow(string label, string detail, Action action, bool primary = false)
     {
-        float y = -content.childCount * 76f;
+        float y = -rowIndex++ * 76f;
         var row = MakeButton(content, label, new Vector2(.5f, 1f),
             new Vector2(0, y), new Vector2(900, 62), action, primary);
+        var mainLabel = row.transform.Find("Button label")?.GetComponent<TextMeshProUGUI>();
+        if (mainLabel != null)
+        {
+            var labelRect = mainLabel.rectTransform;
+            labelRect.anchorMin = new Vector2(0f, .5f); labelRect.anchorMax = new Vector2(1f, .5f);
+            labelRect.pivot = new Vector2(0f, .5f); labelRect.anchoredPosition = new Vector2(20f, 0f);
+            labelRect.sizeDelta = new Vector2(-370f, 42f);
+            mainLabel.alignment = TextAlignmentOptions.Left;
+        }
         MakeText("Detail", row.transform, detail, 16, new Vector2(1f, .5f),
             new Vector2(-18, 0), new Vector2(330, 42), TextAlignmentOptions.Right,
             new Color(.66f, .7f, .82f));
@@ -201,7 +212,7 @@ public sealed class DriftLegendsStage6Menu : MonoBehaviour
 
     private void AddInfo(string value)
     {
-        float y = -content.childCount * 58f;
+        float y = -rowIndex++ * 52f;
         MakeText("Info row", content, value, 20, new Vector2(.5f, 1f),
             new Vector2(0, y), new Vector2(900, 48), TextAlignmentOptions.Center,
             new Color(.83f, .82f, .9f));
