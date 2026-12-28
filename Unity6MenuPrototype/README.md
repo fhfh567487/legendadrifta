@@ -58,6 +58,21 @@ The garage lets you select the starter coupe and buy three additional cars with 
 
 This is menu/game-data functionality only: no real-money purchases, external Discord invite, driving physics or playable race scene are claimed. The race button currently displays the selected setup; the actual driving mode is a separate implementation task.
 
+## Windows EXE build (Unity 6)
+
+The workflow `.github/workflows/build-unity-windows.yml` builds the Unity project as a Windows x64 player and uploads the complete output folder (the `.exe` plus its required `_Data` folder and runtime files).
+
+Before the first build, add these repository Actions secrets in GitHub:
+- `UNITY_LICENSE`: the contents of the activated Unity Personal `.ulf` license file.
+- `UNITY_EMAIL`: the email address of the Unity account.
+- `UNITY_PASSWORD`: the Unity account password.
+
+Do not put license credentials in the repository or in chat. See the [GameCI activation guide](https://game.ci/docs/github/activation/) for the one-time Personal license setup.
+
+Then open the repository's **Actions → Build Unity Windows EXE → Run workflow**, select branch `feature/unity6-menu-stage3-environment`, and start the run. When it succeeds, open that run and download artifact `DRIFT-LEGENDS-UNITY-WINDOWS-x64`. Extract the ZIP and run `DRIFT LEGENDS.exe`; keep the adjacent `DRIFT LEGENDS_Data` folder and other runtime files together with it.
+
+The workflow uses Unity 6 version from `ProjectSettings/ProjectVersion.txt` and generates the final scene automatically before exporting. A successful build has not yet been produced until a GitHub Actions run completes successfully.
+
 ## Stage 7: final Tokyo menu, responsive layout and optimisation
 
 1. Open the Unity project and wait for script compilation.
