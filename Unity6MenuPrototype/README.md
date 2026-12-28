@@ -10,11 +10,11 @@ The existing Godot project and its game mechanics are not overwritten.
 3. Let Unity resolve the packages. Unity 6 includes TextMeshPro through uGUI, so a separate legacy TextMeshPro package is not pinned here.
 4. Before the first scene build, select `Window → TextMeshPro → Import TMP Essential Resources`. This imports the default font assets used by the generated UI.
 
-4. In the Unity menu select:
+5. In the Unity menu select:
    `Drift Legends → Этап 1 — создать серый макет меню`.
-5. Open the generated scene:
+6. Open the generated scene:
    `Assets/Scenes/Stage1_GrayboxMenu.unity`.
-6. Press Play.
+7. Press Play.
 
 The current stage contains only a grey layout prototype. The navigation buttons open placeholder panels with a Back button. The exit and Discord controls are deliberately placeholders at this stage.
 
