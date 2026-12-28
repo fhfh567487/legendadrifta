@@ -95,11 +95,15 @@ public sealed class DriftLegendsStage6Menu : MonoBehaviour
     private TextMeshProUGUI infoText;
     private int screenIndex;
     private int rowIndex;
+    private DriftLegendsPerformanceSettings performance;
 
     private void Start()
     {
         data = GetComponent<DriftLegendsGameData>();
         if (data == null) data = gameObject.AddComponent<DriftLegendsGameData>();
+        performance = GetComponent<DriftLegendsPerformanceSettings>();
+        if (performance == null)
+            performance = gameObject.AddComponent<DriftLegendsPerformanceSettings>();
         font = GetComponentInChildren<TMP_Text>(true)?.font;
         if (font == null) font = TMP_Settings.defaultFontAsset;
 
@@ -376,14 +380,28 @@ public sealed class DriftLegendsStage6Menu : MonoBehaviour
 
     private void ShowSettings()
     {
-        Open("НАСТРОЙКИ", "Настройки звука и графики для текущего запуска.");
-        AddRow("ГРОМКОСТЬ UI: " + Mathf.RoundToInt(AudioListener.volume * 100) + "%", "− 10%",
-            () => { AudioListener.volume = Mathf.Clamp01(AudioListener.volume - .1f); ShowSettings(); });
-        AddRow("ГРОМКОСТЬ UI", "+ 10%",
-            () => { AudioListener.volume = Mathf.Clamp01(AudioListener.volume + .1f); ShowSettings(); });
-        AddRow("СБРОСИТЬ ГРОМКОСТЬ", "100%",
-            () => { AudioListener.volume = 1f; ShowSettings(); });
-        AddInfo("Громкость применяется сразу. Сохранение расширенных настроек добавим при подключении игрового окна.");
+        if (performance == null)
+            performance = GetComponent<DriftLegendsPerformanceSettings>();
+
+        Open("НАСТРОЙКИ", "Звук, качество изображения, FPS и режим экрана.");
+        AddRow("ГРОМКОСТЬ: " + Mathf.RoundToInt(AudioListener.volume * 100) + "%",
+            "− 10%", () =>
+            {
+                AudioListener.volume = Mathf.Clamp01(AudioListener.volume - .1f);
+                ShowSettings();
+            });
+        AddRow("ГРОМКОСТЬ: " + Mathf.RoundToInt(AudioListener.volume * 100) + "%",
+            "+ 10%", () =>
+            {
+                AudioListener.volume = Mathf.Clamp01(AudioListener.volume + .1f);
+                ShowSettings();
+            });
+        AddRow("КАЧЕСТВО ГРАФИКИ: " + performance.QualityLabel, "СМЕНИТЬ",
+            () => { performance.CycleQuality(); ShowSettings(); }, true);
+        AddRow("ОГРАНИЧЕНИЕ FPS: " + performance.FpsLabel, "СМЕНИТЬ",
+            () => { performance.CycleFps(); ShowSettings(); });
+        AddRow("РЕЖИМ ЭКРАНА: " + performance.ScreenModeLabel, "ПЕРЕКЛЮЧИТЬ",
+            () => { performance.ToggleFullscreen(); ShowSettings(); });
     }
 
     private void ShowMoney()
