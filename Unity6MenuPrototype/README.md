@@ -46,6 +46,16 @@ This pass tightens the camera composition, enables HDR on the camera, adds color
 
 This pass skins the menu with dark translucent panels and violet/pink neon accents, gives the menu buttons a slight racing-style slant, adds animated hover/selection scaling and synthesised UI hover/click tones. The tones are generated at runtime; no audio files or external downloads are needed. The existing navigation panels are still placeholders and will be connected to game data in stage 6.
 
+## Stage 6: functional menu and local save
+
+1. Open the Unity project and wait for compilation.
+2. Select `Drift Legends → Этап 6 — рабочее меню и сохранения`.
+3. Open `Assets/Scenes/Stage6_FunctionalMenu.unity` and press Play.
+
+The garage lets you select the starter coupe and buy three additional cars with in-game cash. The map menu stores the selected location. Tuning purchases engine, handling and grip levels. Cases use displayed reward odds (60/25/10/4/1 percent) and award in-game cash. Settings adjust the current session's UI audio volume. The selected car, map, money, stars, level, experience and upgrade levels are stored as JSON at `Application.persistentDataPath/drift_legends_save.json`.
+
+This is menu/game-data functionality only: no real-money purchases, external Discord invite, driving physics or playable race scene are claimed. The race button currently displays the selected setup; the actual driving mode is a separate implementation task.
+
 ## Remaining stages
 
 - Stage 6: game data, button behaviour and JSON save.
