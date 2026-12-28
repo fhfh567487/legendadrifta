@@ -123,11 +123,11 @@ def torii(x, y, z=0, prefix="Torii"):
         cylinder(prefix+"_Post_"+str(s),(px,y,z+post_h*.5),post_w,post_h,red,16)
         cylinder(prefix+"_Foot_"+str(s),(px,y,z+.25),post_w*1.45,.5,red,16)
         cylinder(prefix+"_Cap_"+str(s),(px,y,z+post_h-.12),post_w*1.2,.22,redglow,16)
-    cube(prefix+"_Upper_Lintel",(x,y,z+post_h,span+.9,.55,.42),red,.12)
-    cube(prefix+"_Top_Beam",(x,y,z+post_h+.42,span+1.6,.68,.36),red,.12)
-    cube(prefix+"_Glow_Edge",(x,y-.36,z+post_h+.4,span+1.55,.045,.07),redglow,.01)
+    cube(prefix+"_Upper_Lintel",(x,y,z+post_h),(span+.9,.55,.42),red,.12)
+    cube(prefix+"_Top_Beam",(x,y,z+post_h+.42),(span+1.6,.68,.36),red,.12)
+    cube(prefix+"_Glow_Edge",(x,y-.36,z+post_h+.4),(span+1.55,.045,.07),redglow,.01)
     for s in (-1,1):
-        cube(prefix+"_Side_Glow_"+str(s),(x+s*span*.42,y-.19,z+2.7,.055,.055,4.2),redglow,.01)
+        cube(prefix+"_Side_Glow_"+str(s),(x+s*span*.42,y-.19,z+2.7),(.055,.055,4.2),redglow,.01)
 
 # Road and shoulders. The road is long enough to create a strong vanishing point.
 cube("Main_Wet_Asphalt",(0,2,-.18),(19,74,.36),asphalt,.08)
