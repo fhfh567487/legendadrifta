@@ -87,29 +87,13 @@ public sealed class DriftLegendsMenu : MonoBehaviour
 
     private void CreateBackground(RectTransform root)
     {
-        var background = CreateRect(
-            "GreyboxBackground",
-            root,
-            Vector2.zero,
-            Vector2.zero,
-            new Color(0.055f, 0.055f, 0.065f, 1f));
-
+        var background = CreateRect("TokyoSceneTint", root, Vector2.zero, Vector2.zero,
+            new Color(0.018f, 0.012f, 0.035f, 0.12f));
         background.anchorMin = Vector2.zero;
         background.anchorMax = Vector2.one;
         background.offsetMin = Vector2.zero;
         background.offsetMax = Vector2.zero;
-
-        CreateBlock(
-            "3D Scene Placeholder",
-            root,
-            590f,
-            330f,
-            1120f,
-            610f,
-            new Color(0.12f, 0.12f, 0.14f, 0.72f),
-            "ОБЛАСТЬ 3D-СЦЕНЫ\nТОКИО И АВТОМОБИЛЬ — ЭТАПЫ 2–4",
-            27,
-            TextAlignmentOptions.Center);
+        background.GetComponent<Image>().raycastTarget = false;
     }
 
     private void CreateLogo(RectTransform root)
