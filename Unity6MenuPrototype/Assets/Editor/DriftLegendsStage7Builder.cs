@@ -79,7 +79,9 @@ public static class DriftLegendsStage7Builder
             if (!EditorSceneManager.SaveScene(scene, ScenePath))
                 throw new Exception("Could not save generated final scene: " + ScenePath);
 
-            Directory.CreateDirectory("BuildOutput");
+            string projectRoot = Directory.GetParent(Application.dataPath).FullName;
+            string buildDirectory = Path.Combine(projectRoot, "BuildOutput");
+            Directory.CreateDirectory(buildDirectory);
 
             // Windows Mono players can be cross-compiled by the Linux GameCI editor.
             PlayerSettings.SetScriptingBackend(
@@ -88,8 +90,8 @@ public static class DriftLegendsStage7Builder
             var options = new BuildPlayerOptions
             {
                 scenes = new[] { ScenePath },
-                locationPathName = Path.GetFullPath(
-                    "BuildOutput/DRIFT LEGENDS.exe"),
+                locationPathName = Path.Combine(
+                    buildDirectory, "DRIFT LEGENDS.exe"),
                 target = BuildTarget.StandaloneWindows64,
                 options = BuildOptions.None
             };
@@ -104,7 +106,7 @@ public static class DriftLegendsStage7Builder
             }
 
             File.WriteAllText(
-                Path.Combine("BuildOutput", "BUILD_INFO.txt"),
+                Path.Combine(buildDirectory, "BUILD_INFO.txt"),
                 "DRIFT LEGENDS — Unity 6 Windows build\n" +
                 "Unity version: " + Application.unityVersion + "\n" +
                 "Build result: " + report.summary.result + "\n" +
