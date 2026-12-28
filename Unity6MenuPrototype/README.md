@@ -30,6 +30,14 @@ The controls use the coordinates and dimensions from the brief.
 
 Road, skyline, torii gates, elevated expressway, sakura, street lamps, neon and a hero coupe are generated from Unity primitives and materials. No Blender install, FBX import or external 3D download is required. The geometry is deliberately lightweight and procedural; later stages refine composition, UI art and performance.
 
+## Stage 4: cinematic camera and lighting
+
+1. Open the Unity project and wait for compilation.
+2. Select `Drift Legends → Этап 4 — кинематографичный свет и камера`.
+3. Open `Assets/Scenes/Stage4_TokyoCinematicMenu.unity` and press Play.
+
+This pass tightens the camera composition, enables HDR on the camera, adds colored spotlights for the coupe, torii and tower, and places lightweight neon reflection accents on the road. It uses standard Unity components and does not require extra packages. The look may vary with the project's active render pipeline and HDRP volume settings.
+
 ## Next
 
 - Stage 4: camera composition and HDRP lighting refinement.
