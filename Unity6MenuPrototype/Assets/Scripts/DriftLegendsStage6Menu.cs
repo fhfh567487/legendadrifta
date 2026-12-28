@@ -17,6 +17,7 @@ public class DriftLegendsSaveData
     public int engineLevel = 0;
     public int handlingLevel = 0;
     public int gripLevel = 0;
+    public string lastDailyRewardDate = "";
     public bool[] ownedCars = new bool[] { true, false, false, false };
 }
 
@@ -390,7 +391,20 @@ public sealed class DriftLegendsStage6Menu : MonoBehaviour
         Open("ИГРОВАЯ ВАЛЮТА", "Деньги используются для покупки автомобилей и улучшений.");
         AddInfo("Баланс: $ " + data.Data.money.ToString("N0"));
         AddInfo("Валюта игровая. Реальные платежи не подключены.");
-        AddRow("К КЕЙСАМ", "", ShowCases, true);
+        bool claimed = data.Data.lastDailyRewardDate == DateTime.UtcNow.ToString("yyyy-MM-dd");
+        AddRow(claimed ? "ЕЖЕДНЕВНЫЙ БОНУС УЖЕ ПОЛУЧЕН" : "ЗАБРАТЬ ЕЖЕДНЕВНЫЙ БОНУС",
+            claimed ? "ВОЗВРАЩАЙСЯ ЗАВТРА" : "+ $ 5 000",
+            ClaimDailyReward, !claimed);
+        AddRow("К КЕЙСАМ", "", ShowCases);
+    }
+
+    private void ClaimDailyReward()
+    {
+        string today = DateTime.UtcNow.ToString("yyyy-MM-dd");
+        if (data.Data.lastDailyRewardDate == today) { ShowMoney(); return; }
+        data.Data.lastDailyRewardDate = today;
+        data.AddMoney(5000);
+        ShowMoney();
     }
 
     private void ShowStars()
