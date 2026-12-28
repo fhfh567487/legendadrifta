@@ -58,7 +58,6 @@ This is menu/game-data functionality only: no real-money purchases, external Dis
 
 ## Remaining stages
 
-- Stage 6: game data, button behaviour and JSON save.
-- Stage 7: aspect-ratio checks and optimisation.
+- Stage 7: aspect-ratio checks, performance optimisation and final validation.
 
 No Unity Editor run is claimed from this environment; open the project and validate the generated scene in Unity.
