@@ -6,6 +6,7 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
+using TMPro;
 
 public static class DriftLegendsStage7Builder
 {
@@ -108,6 +109,8 @@ public static class DriftLegendsStage7Builder
             errors.Add("Не найден Canvas.");
         if (root.GetComponentInChildren<EventSystem>(true) == null)
             errors.Add("Не найден EventSystem.");
+        if (TMP_Settings.defaultFontAsset == null)
+            errors.Add("Не найден TMP-шрифт. Импортируй Window → TextMeshPro → Import TMP Essential Resources.");
 
         if (errors.Count == 0)
         {
