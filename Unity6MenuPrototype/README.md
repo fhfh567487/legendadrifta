@@ -38,21 +38,17 @@ Road, skyline, torii gates, elevated expressway, sakura, street lamps, neon and 
 
 This pass tightens the camera composition, enables HDR on the camera, adds colored spotlights for the coupe, torii and tower, and places lightweight neon reflection accents on the road. It uses standard Unity components and does not require extra packages. The look may vary with the project's active render pipeline and HDRP volume settings.
 
-## Next
+## Stage 5: polished menu, animation and sound
 
-- Stage 4: camera composition and HDRP lighting refinement.
-- Stage 5: final UI art, animations and sound.
+1. Open the Unity project and wait for compilation.
+2. Select `Drift Legends → Этап 5 — финальный UI, анимации и звук`.
+3. Open `Assets/Scenes/Stage5_TokyoPolishedMenu.unity` and press Play.
+
+This pass skins the menu with dark translucent panels and violet/pink neon accents, gives the menu buttons a slight racing-style slant, adds animated hover/selection scaling and synthesised UI hover/click tones. The tones are generated at runtime; no audio files or external downloads are needed. The existing navigation panels are still placeholders and will be connected to game data in stage 6.
+
+## Remaining stages
+
 - Stage 6: game data, button behaviour and JSON save.
 - Stage 7: aspect-ratio checks and optimisation.
 
-No Unity Editor run is claimed from this environment; validate the generated scene in Unity after opening the project.
-
-
-- Stage 2: Blender vehicle and preview render.
-- Stage 3: Tokyo environment assets.
-- Stage 4: Unity HDRP lighting and camera.
-- Stage 5: final art, slanted buttons, hover/click transitions and sound.
-- Stage 6: game data, button behaviour and JSON save.
-- Stage 7: aspect-ratio checks and optimisation.
-
-No Unity Editor or Blender run is claimed from this environment; validate the generated scene in Unity after opening the project.
+No Unity Editor run is claimed from this environment; open the project and validate the generated scene in Unity.
