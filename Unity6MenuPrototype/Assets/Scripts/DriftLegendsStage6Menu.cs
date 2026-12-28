@@ -99,7 +99,8 @@ public sealed class DriftLegendsStage6Menu : MonoBehaviour
     {
         data = GetComponent<DriftLegendsGameData>();
         if (data == null) data = gameObject.AddComponent<DriftLegendsGameData>();
-        font = TMP_Settings.defaultFontAsset;
+        font = GetComponentInChildren<TMP_Text>(true)?.font;
+        if (font == null) font = TMP_Settings.defaultFontAsset;
 
         CreateOverlay();
         HookMainMenuButtons();
