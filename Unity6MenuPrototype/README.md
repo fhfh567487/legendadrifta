@@ -52,12 +52,18 @@ This pass skins the menu with dark translucent panels and violet/pink neon accen
 2. Select `Drift Legends → Этап 6 — рабочее меню и сохранения`.
 3. Open `Assets/Scenes/Stage6_FunctionalMenu.unity` and press Play.
 
-The garage lets you select the starter coupe and buy three additional cars with in-game cash. The map menu stores the selected location. Tuning purchases engine, handling and grip levels. Cases use displayed reward odds (60/25/10/4/1 percent) and award in-game cash. The money screen grants a $5,000 daily in-game bonus (once per UTC day). Settings adjust the current session's UI audio volume. The selected car, map, money, stars, level, experience and upgrade levels are stored as JSON at `Application.persistentDataPath/drift_legends_save.json`.
+The garage lets you select the starter coupe and buy three additional cars with in-game cash. The map menu stores the selected location. Tuning purchases engine, handling and grip levels. Cases use displayed reward odds (60/25/10/4/1 percent) and award in-game cash. The money screen grants a $5,000 daily in-game bonus (once per UTC day). Settings adjust UI audio volume. Stage 7 adds selectable graphics presets, FPS limits (30/60/120/monitor refresh rate) and windowed/fullscreen mode. Display preferences are stored separately with Unity PlayerPrefs. The selected car, map, money, stars, level, experience and upgrade levels are stored as JSON at `Application.persistentDataPath/drift_legends_save.json`.
 
 This is menu/game-data functionality only: no real-money purchases, external Discord invite, driving physics or playable race scene are claimed. The race button currently displays the selected setup; the actual driving mode is a separate implementation task.
 
-## Remaining stages
+## Stage 7: final Tokyo menu, responsive layout and optimisation
 
-- Stage 7: aspect-ratio checks, performance optimisation and final validation.
+1. Open the Unity project and wait for script compilation.
+2. Select `Drift Legends → Этап 7 — финальная сцена и оптимизация`.
+3. Open `Assets/Scenes/Stage7_FinalTokyoMenu.unity` and press Play.
+4. Open `НАСТРОЙКИ` to change graphics quality, FPS limit and window mode.
+5. The editor command `Drift Legends → Проверить активную сцену` checks the required menu buttons and components.
 
-No Unity Editor run is claimed from this environment; open the project and validate the generated scene in Unity.
+This pass adapts Canvas scaling to the screen aspect ratio and fits the functional popup to the safe area. It removes decorative 3D colliders, disables unneeded environment shadows/probes, enables static batching for the generated environment and shortens the camera far clip. Graphics and display preferences are saved separately from career progress.
+
+The editor validator checks scene structure; it is not a substitute for entering Play Mode or making a player build. No Unity Editor run, compilation, frame-rate benchmark or final visual test is claimed from this environment. Actual driving physics, a playable race scene and distinct map scenes remain separate tasks.
