@@ -22,7 +22,23 @@ Canvas reference resolution: 1920×1080.
 Canvas Scaler: Scale With Screen Size, Match Width Or Height = 0.5.
 The controls use the coordinates and dimensions from the brief.
 
-## What's next
+## Stage 3: procedural Tokyo without Blender
+
+1. Open the Unity project and wait for compilation.
+2. Select `Drift Legends → Этап 3 — создать Токио без Blender`.
+3. Open `Assets/Scenes/Stage3_TokyoProceduralMenu.unity` and press Play.
+
+Road, skyline, torii gates, elevated expressway, sakura, street lamps, neon and a hero coupe are generated from Unity primitives and materials. No Blender install, FBX import or external 3D download is required. The geometry is deliberately lightweight and procedural; later stages refine composition, UI art and performance.
+
+## Next
+
+- Stage 4: camera composition and HDRP lighting refinement.
+- Stage 5: final UI art, animations and sound.
+- Stage 6: game data, button behaviour and JSON save.
+- Stage 7: aspect-ratio checks and optimisation.
+
+No Unity Editor run is claimed from this environment; validate the generated scene in Unity after opening the project.
+
 
 - Stage 2: Blender vehicle and preview render.
 - Stage 3: Tokyo environment assets.
