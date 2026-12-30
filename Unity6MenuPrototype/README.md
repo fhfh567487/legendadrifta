@@ -84,3 +84,37 @@ The workflow uses Unity 6 version from `ProjectSettings/ProjectVersion.txt` and 
 This pass adapts Canvas scaling to the screen aspect ratio and fits the functional popup to the safe area. It removes decorative 3D colliders, disables unneeded environment shadows/probes, enables static batching for the generated environment and shortens the camera far clip. Graphics and display preferences are saved separately from career progress.
 
 The editor validator checks scene structure; it is not a substitute for entering Play Mode or making a player build. No Unity Editor run, compilation, frame-rate benchmark or final visual test is claimed from this environment. Actual driving physics, a playable race scene and distinct map scenes remain separate tasks.
+
+
+## Mountain Pass + separate vehicle workflow
+
+The mountain environment and the vehicle are separate assets. Do not merge the Supra into the Blender mountain scene.
+
+### 1. Export the Blender map
+
+1. Open the saved GPX mountain-pass `.blend` file.
+2. Run `Tools/Blender/Export_MountainPass_For_Unity.py` from Blender's Scripting workspace.
+3. The script exports `DRIFT_LEGENDS_MountainPass_Unity.fbx` beside the .blend file.
+4. It preserves the original Blender scene and exports a `CAR_SPAWN` Empty marker, copied from `CAR_START` when available.
+5. Copy the FBX into `Unity6MenuPrototype/Assets/DRIFT_LEGENDS/Environment/`.
+
+Expected Blender collections:
+- Required: `DRIFT LEGENDS | REAL ALPINE LOOP`
+- Optional: `DL | Scenic Upgrade (safe to rebuild)`
+
+### 2. Import the Supra separately
+
+1. Copy the downloaded Supra FBX and any companion texture files into `Assets/DRIFT_LEGENDS/Vehicles/SupraMK4/`.
+2. In Unity, select the FBX and check its scale/import settings.
+3. Drag it into the scene to check orientation and scale, then create a Prefab by dragging it from Hierarchy into the Project window.
+4. Keep the model's source and license information with the project.
+
+### 3. Set up spawning and third-person camera
+
+1. Add `DriftLegendsChaseCamera` to the Main Camera.
+2. Create an empty GameObject named `VehicleSpawner` and attach `DriftLegendsVehicleSpawner`.
+3. Assign the Supra Prefab to **Car Prefab**.
+4. Optionally assign the imported `CAR_SPAWN` transform to **Spawn Point**. If left empty, the spawner searches the loaded scene for a child named `CAR_SPAWN`.
+5. Enter Play Mode. The car should instantiate at the spawn marker and the chase camera will follow it.
+
+This is the initial spawn/camera layer only. Vehicle physics, wheel colliders, drift handling and damage are not implemented yet. Unity compilation and Play Mode testing still need to be done on the project machine.
