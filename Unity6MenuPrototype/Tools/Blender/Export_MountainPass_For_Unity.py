@@ -60,7 +60,8 @@ def create_spawn(map_collection, objects, road):
             forward.z = 0
             if forward.length > 0.001:
                 forward.normalize()
-            empty.location = centers[0] + (0, 0, 0.7)
+            empty.location = centers[0]
+            empty.location.z += 0.7
             empty.rotation_euler[2] = math.atan2(forward.y, forward.x) - math.pi/2
     return empty
 
